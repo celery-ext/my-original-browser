@@ -1,30 +1,68 @@
 const { BrowserView } = require('electron');
 
 class TabManager {
-  constructor(window, tabBarHeight = 52, startPageUrl) {
+  constructor(window, tabBarHeight = 52, startPageUrl, options = {}) {
     this.window = window;
     this.tabBarHeight = tabBarHeight;
     this.startPageUrl = startPageUrl;
+    this.settings = {
+      // Future settings can replace this with another strategy.
+      newTabUrlMode: options.newTabUrlMode || 'dashboard',
+      customNewTabUrl: options.customNewTabUrl || '',
+    };
     this.tabs = [];
     this.activeTabId = null;
     this.lastId = 0;
+    this.dashboardTabId = null;
   }
 
-  createTab(url = this.startPageUrl) {
+  createDashboardTab() {
+    if (this.dashboardTabId) {
+      return this.tabs.find((tab) => tab.id === this.dashboardTabId) || null;
+    }
+
+    const tab = this.createTab(this.startPageUrl, { isDashboard: true, insertIndex: 0 });
+    this.dashboardTabId = tab.id;
+    return tab;
+  }
+
+  createTab(url = this.resolveNewTabUrl(), options = {}) {
+    const { isDashboard = false, insertIndex = null } = options;
     const id = ++this.lastId;
     const view = new BrowserView();
     const tab = {
       id,
-      title: url === this.startPageUrl ? 'Start' : 'New Tab',
+      title: isDashboard ? 'Dashbord' : 'New Tab',
       url,
       view,
+      isDashboard,
     };
 
-    this.tabs.push(tab);
+    if (typeof insertIndex === 'number' && insertIndex >= 0 && insertIndex <= this.tabs.length) {
+      this.tabs.splice(insertIndex, 0, tab);
+    } else {
+      this.tabs.push(tab);
+    }
+
     this.attachPageEvents(tab);
     view.webContents.loadURL(url);
     this.switchTab(id);
     return tab;
+  }
+
+  updateSettings(nextSettings = {}) {
+    this.settings = {
+      ...this.settings,
+      ...nextSettings,
+    };
+  }
+
+  resolveNewTabUrl() {
+    if (this.settings.newTabUrlMode === 'custom' && this.settings.customNewTabUrl) {
+      return this.settings.customNewTabUrl;
+    }
+    // Default behavior: open dashboard on new tab.
+    return this.startPageUrl;
   }
 
   switchTab(id) {
@@ -33,25 +71,34 @@ class TabManager {
       return false;
     }
 
-    this.window.setBrowserView(targetTab.view);
+    const currentTab = this.getActiveTab();
+    if (currentTab && currentTab.id !== targetTab.id) {
+      this.detachView(currentTab.view);
+    }
+
+    this.window.addBrowserView(targetTab.view);
     this.activeTabId = id;
     this.resizeActiveView();
     return true;
   }
 
   closeTab(id) {
+    if (id === this.dashboardTabId) {
+      return false;
+    }
+
     const index = this.tabs.findIndex((tab) => tab.id === id);
     if (index < 0) {
       return false;
     }
 
     const [removedTab] = this.tabs.splice(index, 1);
+    this.detachView(removedTab.view);
     removedTab.view.webContents.destroy();
 
     if (this.activeTabId === id) {
       if (this.tabs.length === 0) {
         this.activeTabId = null;
-        this.window.setBrowserView(null);
       } else {
         const nextTab = this.tabs[Math.max(0, index - 1)];
         this.switchTab(nextTab.id);
@@ -62,6 +109,10 @@ class TabManager {
   }
 
   reorderTabs(fromId, toId) {
+    if (fromId === this.dashboardTabId || toId === this.dashboardTabId) {
+      return false;
+    }
+
     if (fromId === toId) {
       return false;
     }
@@ -83,25 +134,43 @@ class TabManager {
       return false;
     }
 
+    if (activeTab.id === this.dashboardTabId) {
+      const dashboardIndex = this.tabs.findIndex((tab) => tab.id === this.dashboardTabId);
+      this.createTab(url, { insertIndex: Math.max(0, dashboardIndex + 1) });
+      return true;
+    }
+
     activeTab.view.webContents.loadURL(url);
     return true;
   }
 
   goBack() {
     const activeTab = this.getActiveTab();
-    if (!activeTab || !activeTab.view.webContents.canGoBack()) {
+    if (!activeTab) {
       return false;
     }
-    activeTab.view.webContents.goBack();
+
+    const history = activeTab.view.webContents.navigationHistory;
+    if (!history || !history.canGoBack()) {
+      return false;
+    }
+
+    history.goBack();
     return true;
   }
 
   goForward() {
     const activeTab = this.getActiveTab();
-    if (!activeTab || !activeTab.view.webContents.canGoForward()) {
+    if (!activeTab) {
       return false;
     }
-    activeTab.view.webContents.goForward();
+
+    const history = activeTab.view.webContents.navigationHistory;
+    if (!history || !history.canGoForward()) {
+      return false;
+    }
+
+    history.goForward();
     return true;
   }
 
@@ -124,6 +193,7 @@ class TabManager {
       title: tab.title,
       url: tab.url,
       isActive: tab.id === this.activeTabId,
+      isDashboard: tab.id === this.dashboardTabId,
     }));
   }
 
@@ -157,6 +227,14 @@ class TabManager {
       tab.url = url;
       this.emitUpdated();
     });
+  }
+
+  detachView(view) {
+    try {
+      this.window.removeBrowserView(view);
+    } catch {
+      // View may already be detached.
+    }
   }
 
   emitUpdated() {

@@ -119,7 +119,7 @@ function createWindow() {
   });
 
   win.loadFile(path.join(__dirname, '../ui/index.html'));
-  tabManager.createTab();
+  tabManager.createDashboardTab();
   tabManager.emitUpdated();
 
   win.once('show', () => {

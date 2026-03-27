@@ -26,7 +26,7 @@ function renderTabs() {
     const tabButton = document.createElement('button');
     tabButton.className = `tab-item${tab.isActive ? ' is-active' : ''}`;
     tabButton.type = 'button';
-    tabButton.draggable = true;
+    tabButton.draggable = !tab.isDashboard;
     tabButton.dataset.tabId = String(tab.id);
     const titleElement = document.createElement('span');
     titleElement.className = 'tab-title';
@@ -45,7 +45,9 @@ function renderTabs() {
     });
 
     tabButton.appendChild(titleElement);
-    tabButton.appendChild(closeButton);
+    if (!tab.isDashboard) {
+      tabButton.appendChild(closeButton);
+    }
 
     tabButton.addEventListener('dragstart', (event) => {
       draggingTabId = tab.id;
@@ -58,7 +60,7 @@ function renderTabs() {
       clearTabDropMarkers();
     });
     tabButton.addEventListener('dragover', (event) => {
-      if (draggingTabId === null || draggingTabId === tab.id) {
+      if (draggingTabId === null || draggingTabId === tab.id || tab.isDashboard) {
         return;
       }
       event.preventDefault();
@@ -71,7 +73,7 @@ function renderTabs() {
     tabButton.addEventListener('drop', async (event) => {
       event.preventDefault();
       tabButton.classList.remove('is-drop-target');
-      if (draggingTabId === null || draggingTabId === tab.id) {
+      if (draggingTabId === null || draggingTabId === tab.id || tab.isDashboard) {
         return;
       }
       await window.tabApi.reorder(draggingTabId, tab.id);
