@@ -21,6 +21,11 @@
 - Push to GitHub at merge timing or when ending a work session.
 - Propose commit timing and commit message together whenever changes are ready.
 
+## Branch Naming
+- Use `feature/gui` as the GUI integration branch.
+- For GUI sub-features, branch from `feature/gui` using `feature/gui/<topic>`.
+- Use this pattern consistently for GUI tasks (example: `feature/gui/tab-settings`).
+
 ## Commit Message Convention
 - Format: `<type>: <summary>`
 - Allowed types:

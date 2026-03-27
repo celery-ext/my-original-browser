@@ -12,11 +12,10 @@ function getActiveTab() {
 }
 
 function shortenTitle(value) {
-  const maxLength = 18;
   if (!value) {
     return 'New Tab';
   }
-  return value.length > maxLength ? `${value.slice(0, maxLength)}...` : value;
+  return value;
 }
 
 function renderTabs() {
@@ -26,7 +25,9 @@ function renderTabs() {
     const tabButton = document.createElement('button');
     tabButton.className = `tab-item${tab.isActive ? ' is-active' : ''}`;
     tabButton.type = 'button';
-    tabButton.textContent = shortenTitle(tab.title);
+    const titleElement = document.createElement('span');
+    titleElement.className = 'tab-title';
+    titleElement.textContent = shortenTitle(tab.title);
     tabButton.addEventListener('click', async () => {
       await window.tabApi.switch(tab.id);
     });
@@ -40,6 +41,7 @@ function renderTabs() {
       await window.tabApi.close(tab.id);
     });
 
+    tabButton.appendChild(titleElement);
     tabButton.appendChild(closeButton);
     tabListElement.appendChild(tabButton);
   });

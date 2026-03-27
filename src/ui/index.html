@@ -11,12 +11,12 @@
       }
 
       .tab-bar {
-        height: 88px;
+        height: 96px;
         display: flex;
         flex-direction: column;
         align-items: stretch;
         gap: 6px;
-        padding: 8px;
+        padding: 8px 8px 0;
         border-bottom: 1px solid #ddd;
         box-sizing: border-box;
       }
@@ -26,17 +26,34 @@
         gap: 6px;
         overflow-x: auto;
         width: 100%;
+        align-items: flex-end;
       }
 
       .tab-item {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        justify-content: space-between;
+        gap: 10px;
         border: 1px solid #ccc;
-        border-radius: 6px;
-        padding: 4px 8px;
+        border-bottom: none;
+        border-radius: 10px 10px 0 0;
+        padding: 8px 10px;
+        width: 140px;
+        min-width: 140px;
+        max-width: 140px;
+        height: 38px;
+        box-sizing: border-box;
         background: #f7f7f7;
         cursor: pointer;
+      }
+
+      .tab-title {
+        flex: 1;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-align: left;
       }
 
       .tab-item.is-active {
