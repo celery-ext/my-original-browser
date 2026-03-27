@@ -123,7 +123,6 @@ class TabManager {
       width,
       height: Math.max(0, height - this.tabBarHeight),
     });
-    activeTab.view.setAutoResize({ width: true, height: true });
   }
 
   attachPageEvents(tab) {
