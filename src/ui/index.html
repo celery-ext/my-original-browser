@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Original Browser</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+      }
+
+      .tab-bar {
+        height: 52px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px;
+        border-bottom: 1px solid #ddd;
+        box-sizing: border-box;
+      }
+
+      .tab-list {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        flex: 1;
+      }
+
+      .tab-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        padding: 4px 8px;
+        background: #f7f7f7;
+        cursor: pointer;
+      }
+
+      .tab-item.is-active {
+        background: #e8f0ff;
+        border-color: #6c8cff;
+      }
+
+      .tab-close {
+        border: none;
+        background: transparent;
+        cursor: pointer;
+      }
+
+      .address-bar {
+        width: 320px;
+        height: 30px;
+      }
+
+      .hidden {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="tab-bar">
+      <div id="tabList" class="tab-list"></div>
+      <form id="addressForm">
+        <input
+          id="addressInput"
+          class="address-bar"
+          type="text"
+          placeholder="https://example.com"
+        />
+      </form>
+    </div>
+    <script src="./renderer.js"></script>
+  </body>
+</html>
