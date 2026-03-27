@@ -1,5 +1,6 @@
 const path = require('path');
 const { app, BrowserWindow, ipcMain, screen } = require('electron');
+const { pathToFileURL } = require('url');
 const { TabManager } = require('../features/tab/tabManager');
 
 const UI_HEADER_HEIGHT = 88;
@@ -16,7 +17,10 @@ function createWindow() {
     },
   });
 
-  const tabManager = new TabManager(win, UI_HEADER_HEIGHT);
+  const startPagePath = path.join(__dirname, '../ui/start/start.html');
+  const startPageUrl = pathToFileURL(startPagePath).href;
+
+  const tabManager = new TabManager(win, UI_HEADER_HEIGHT, startPageUrl);
 
   function clampWindowSizeToWorkArea() {
     if (win.isMaximized() || win.isFullScreen()) {

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Start</title>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --card: #f7f7f7;
+        --border: #dddddd;
+        --text: #111111;
+        --muted: #666666;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: Arial, sans-serif;
+      }
+
+      .topbar {
+        position: sticky;
+        top: 0;
+        background: #ffffff;
+        border-bottom: 1px solid var(--border);
+        padding: 12px 16px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .topbar h1 {
+        margin: 0;
+        font-size: 18px;
+      }
+
+      .btn {
+        border: 1px solid var(--border);
+        background: var(--card);
+        border-radius: 8px;
+        padding: 8px 12px;
+        cursor: pointer;
+      }
+
+      .grid {
+        padding: 16px;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 12px;
+      }
+
+      .widget-card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px;
+        box-sizing: border-box;
+        min-height: 120px;
+      }
+
+      .widget-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+
+      .widget-title {
+        font-weight: bold;
+      }
+
+      .widget-remove {
+        border: none;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+        font-size: 16px;
+        line-height: 1;
+      }
+
+      .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+
+      textarea {
+        width: 100%;
+        min-height: 80px;
+        box-sizing: border-box;
+      }
+
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.25);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+      }
+
+      .modal {
+        width: min(520px, 100%);
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px;
+        box-sizing: border-box;
+      }
+
+      .modal h2 {
+        margin: 0 0 12px 0;
+        font-size: 16px;
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+
+      .field label {
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      input,
+      select,
+      textarea {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 8px;
+        font-family: inherit;
+      }
+
+      .modal-actions {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="topbar">
+      <h1>Start Dashboard</h1>
+      <button id="openAddWidgetModal" class="btn" type="button">Add widget</button>
+    </div>
+
+    <div id="widgets" class="grid"></div>
+
+    <div id="modalBackdrop" class="modal-backdrop">
+      <div class="modal">
+        <h2>Add widget</h2>
+
+        <div class="field">
+          <label for="widgetType">Widget type</label>
+          <select id="widgetType">
+            <option value="clock">Clock</option>
+            <option value="quickLinks">Quick links</option>
+            <option value="notes">Notes</option>
+          </select>
+        </div>
+
+        <div id="widgetConfigArea"></div>
+
+        <div class="modal-actions">
+          <button id="cancelAddWidget" class="btn" type="button">Cancel</button>
+          <button id="confirmAddWidget" class="btn" type="button">Add</button>
+        </div>
+      </div>
+    </div>
+
+    <script defer src="./start.js"></script>
+  </body>
+</html>
+

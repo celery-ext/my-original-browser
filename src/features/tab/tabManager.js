@@ -1,20 +1,21 @@
 const { BrowserView } = require('electron');
 
 class TabManager {
-  constructor(window, tabBarHeight = 52) {
+  constructor(window, tabBarHeight = 52, startPageUrl) {
     this.window = window;
     this.tabBarHeight = tabBarHeight;
+    this.startPageUrl = startPageUrl;
     this.tabs = [];
     this.activeTabId = null;
     this.lastId = 0;
   }
 
-  createTab(url = 'https://www.google.com') {
+  createTab(url = this.startPageUrl) {
     const id = ++this.lastId;
     const view = new BrowserView();
     const tab = {
       id,
-      title: 'New Tab',
+      title: url === this.startPageUrl ? 'Start' : 'New Tab',
       url,
       view,
     };

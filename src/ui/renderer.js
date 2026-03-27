@@ -54,7 +54,17 @@ function renderTabs() {
   tabListElement.appendChild(addTabButton);
 
   const activeTab = getActiveTab();
-  addressInputElement.value = activeTab?.url || '';
+  addressInputElement.value = normalizeAddressValue(activeTab?.url);
+}
+
+function normalizeAddressValue(url) {
+  if (!url) {
+    return '';
+  }
+  if (url.startsWith('file://')) {
+    return '';
+  }
+  return url;
 }
 
 async function refreshTabs() {
@@ -69,11 +79,21 @@ addressFormElement.addEventListener('submit', async (event) => {
     return;
   }
 
-  if (!/^https?:\/\//i.test(inputUrl)) {
-    inputUrl = `https://${inputUrl}`;
+  const isHttpUrl = /^https?:\/\//i.test(inputUrl);
+  if (isHttpUrl) {
+    await window.tabApi.navigate(inputUrl);
+    return;
   }
 
-  await window.tabApi.navigate(inputUrl);
+  // If it doesn't look like a URL, treat it as a Google search query.
+  const looksLikeDomain = /^[a-z0-9-]+(\.[a-z0-9-]+)+/i.test(inputUrl) && !/\s/.test(inputUrl);
+  if (looksLikeDomain) {
+    await window.tabApi.navigate(`https://${inputUrl}`);
+    return;
+  }
+
+  const q = encodeURIComponent(inputUrl);
+  await window.tabApi.navigate(`https://www.google.com/search?q=${q}`);
 });
 
 window.tabApi.onUpdated((tabs) => {
