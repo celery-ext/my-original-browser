@@ -88,6 +88,11 @@ function createWindow() {
     tabManager.emitUpdated();
     return tabManager.getTabSummaries();
   });
+  ipcMain.handle('tabs:reorder', (_, fromId, toId) => {
+    tabManager.reorderTabs(fromId, toId);
+    tabManager.emitUpdated();
+    return tabManager.getTabSummaries();
+  });
   ipcMain.handle('tabs:navigate', (_, url) => {
     tabManager.navigateActiveTab(url);
     return tabManager.getTabSummaries();

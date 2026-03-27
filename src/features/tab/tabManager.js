@@ -61,6 +61,22 @@ class TabManager {
     return true;
   }
 
+  reorderTabs(fromId, toId) {
+    if (fromId === toId) {
+      return false;
+    }
+
+    const fromIndex = this.tabs.findIndex((tab) => tab.id === fromId);
+    const toIndex = this.tabs.findIndex((tab) => tab.id === toId);
+    if (fromIndex < 0 || toIndex < 0) {
+      return false;
+    }
+
+    const [moved] = this.tabs.splice(fromIndex, 1);
+    this.tabs.splice(toIndex, 0, moved);
+    return true;
+  }
+
   navigateActiveTab(url) {
     const activeTab = this.getActiveTab();
     if (!activeTab || !url) {

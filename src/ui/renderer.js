@@ -6,6 +6,7 @@ const addressFormElement = document.getElementById('addressForm');
 const addressInputElement = document.getElementById('addressInput');
 
 let tabsState = [];
+let draggingTabId = null;
 
 function getActiveTab() {
   return tabsState.find((tab) => tab.isActive) || null;
@@ -25,6 +26,8 @@ function renderTabs() {
     const tabButton = document.createElement('button');
     tabButton.className = `tab-item${tab.isActive ? ' is-active' : ''}`;
     tabButton.type = 'button';
+    tabButton.draggable = true;
+    tabButton.dataset.tabId = String(tab.id);
     const titleElement = document.createElement('span');
     titleElement.className = 'tab-title';
     titleElement.textContent = shortenTitle(tab.title);
@@ -43,11 +46,43 @@ function renderTabs() {
 
     tabButton.appendChild(titleElement);
     tabButton.appendChild(closeButton);
+
+    tabButton.addEventListener('dragstart', (event) => {
+      draggingTabId = tab.id;
+      tabButton.classList.add('is-dragging');
+      event.dataTransfer.effectAllowed = 'move';
+    });
+    tabButton.addEventListener('dragend', () => {
+      draggingTabId = null;
+      tabButton.classList.remove('is-dragging');
+      clearTabDropMarkers();
+    });
+    tabButton.addEventListener('dragover', (event) => {
+      if (draggingTabId === null || draggingTabId === tab.id) {
+        return;
+      }
+      event.preventDefault();
+      tabButton.classList.add('is-drop-target');
+      event.dataTransfer.dropEffect = 'move';
+    });
+    tabButton.addEventListener('dragleave', () => {
+      tabButton.classList.remove('is-drop-target');
+    });
+    tabButton.addEventListener('drop', async (event) => {
+      event.preventDefault();
+      tabButton.classList.remove('is-drop-target');
+      if (draggingTabId === null || draggingTabId === tab.id) {
+        return;
+      }
+      await window.tabApi.reorder(draggingTabId, tab.id);
+    });
+
     tabListElement.appendChild(tabButton);
   });
 
   const addTabButton = document.createElement('button');
   addTabButton.type = 'button';
+  addTabButton.className = 'tab-add-button';
   addTabButton.textContent = '+';
   addTabButton.addEventListener('click', async () => {
     await window.tabApi.create();
@@ -57,6 +92,14 @@ function renderTabs() {
 
   const activeTab = getActiveTab();
   addressInputElement.value = normalizeAddressValue(activeTab?.url);
+}
+
+function clearTabDropMarkers() {
+  const elements = tabListElement.querySelectorAll('.tab-item.is-drop-target, .tab-item.is-dragging');
+  elements.forEach((element) => {
+    element.classList.remove('is-drop-target');
+    element.classList.remove('is-dragging');
+  });
 }
 
 function normalizeAddressValue(url) {

@@ -26,6 +26,16 @@
 - For GUI sub-features, branch from `feature/gui` using `feature/gui/<topic>`.
 - Use this pattern consistently for GUI tasks (example: `feature/gui/tab-settings`).
 
+## PR Decision Rule (Solo Development)
+- Default: do not create a PR for small and isolated changes.
+- Create a PR when at least one of these is true:
+  - The change affects multiple layers (UI + main process + feature logic).
+  - The change modifies architecture, settings model, or data/storage behavior.
+  - The change is hard to revert safely in one commit.
+  - The change is large enough that a final visual diff review is valuable.
+- For tiny fixes (text, small CSS tweaks, simple bug fix in one area), merge without PR is acceptable.
+- Whenever proposing PR creation, explain the specific reason before creating it.
+
 ## Commit Message Convention
 - Format: `<type>: <summary>`
 - Allowed types:
