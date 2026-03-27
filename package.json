@@ -1,0 +1,24 @@
+{
+  "name": "my-original-browser",
+  "version": "1.0.0",
+  "main": "src/main/main.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "electron ."
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/celery-ext/my-original-browser.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/celery-ext/my-original-browser/issues"
+  },
+  "homepage": "https://github.com/celery-ext/my-original-browser#readme",
+  "description": "",
+  "dependencies": {
+    "electron": "^41.0.4"
+  }
+}

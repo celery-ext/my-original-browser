@@ -1,0 +1,14 @@
+---
+description: TypeScript transition guideline for this project
+globs: **/*.{ts,tsx}
+alwaysApply: false
+---
+
+# TypeScript Transition Rules
+
+- Introduce TypeScript incrementally; do not force big-bang migration.
+- Prefer explicit types for public APIs and domain boundaries.
+- Avoid `any`; use `unknown` + narrowing when needed.
+- Keep domain models and setting schemas strongly typed.
+- Add or update lightweight type-safe interfaces when introducing new modules.
+

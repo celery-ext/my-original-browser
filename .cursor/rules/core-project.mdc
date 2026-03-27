@@ -1,0 +1,22 @@
+---
+description: Core project rules for personal browser development
+alwaysApply: true
+---
+
+# Core Project Rules
+
+- Build for personal use first; avoid over-engineering for scale.
+- Prefer modular and object-oriented design when it improves maintainability.
+- Keep features easy to enable/disable and avoid hard coupling.
+- Favor settings-driven customization where feasible.
+- Follow naming conventions strictly:
+  - variable/function/method: `camelCase`
+  - class: `PascalCase`
+  - constant: `UPPER_SNAKE_CASE`
+  - file: `camelCase`
+  - CSS class: `kebab-case`
+  - DB: `snake_case`
+- Use Clean Architecture style folder separation as the codebase grows.
+- If choosing variable-driven implementation over class-based structure, explain rationale briefly in the change note.
+- For ready-to-save work, suggest a Conventional Commit message in `<type>: <summary>` format.
+
