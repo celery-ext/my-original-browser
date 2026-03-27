@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('tabApi', {
   create: (url) => ipcRenderer.invoke('tabs:create', url),
   switch: (id) => ipcRenderer.invoke('tabs:switch', id),
   close: (id) => ipcRenderer.invoke('tabs:close', id),
+  reorder: (fromId, toId) => ipcRenderer.invoke('tabs:reorder', fromId, toId),
   navigate: (url) => ipcRenderer.invoke('tabs:navigate', url),
   back: () => ipcRenderer.invoke('tabs:back'),
   forward: () => ipcRenderer.invoke('tabs:forward'),
