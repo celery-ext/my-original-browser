@@ -2,6 +2,8 @@ const path = require('path');
 const { app, BrowserWindow, ipcMain } = require('electron');
 const { TabManager } = require('../features/tab/tabManager');
 
+const UI_HEADER_HEIGHT = 88;
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1200,
@@ -13,7 +15,7 @@ function createWindow() {
     },
   });
 
-  const tabManager = new TabManager(win, 52);
+  const tabManager = new TabManager(win, UI_HEADER_HEIGHT);
 
   ipcMain.handle('tabs:list', () => tabManager.getTabSummaries());
   ipcMain.handle('tabs:create', (_, url) => {
@@ -33,6 +35,21 @@ function createWindow() {
   });
   ipcMain.handle('tabs:navigate', (_, url) => {
     tabManager.navigateActiveTab(url);
+    return tabManager.getTabSummaries();
+  });
+
+  ipcMain.handle('tabs:back', () => {
+    tabManager.goBack();
+    return tabManager.getTabSummaries();
+  });
+
+  ipcMain.handle('tabs:forward', () => {
+    tabManager.goForward();
+    return tabManager.getTabSummaries();
+  });
+
+  ipcMain.handle('tabs:reload', () => {
+    tabManager.reloadActiveTab();
     return tabManager.getTabSummaries();
   });
 

@@ -1,4 +1,7 @@
 const tabListElement = document.getElementById('tabList');
+const backButtonElement = document.getElementById('backButton');
+const forwardButtonElement = document.getElementById('forwardButton');
+const reloadButtonElement = document.getElementById('reloadButton');
 const addressFormElement = document.getElementById('addressForm');
 const addressInputElement = document.getElementById('addressInput');
 
@@ -79,3 +82,15 @@ window.tabApi.onUpdated((tabs) => {
 });
 
 refreshTabs();
+
+backButtonElement.addEventListener('click', async () => {
+  await window.tabApi.back();
+});
+
+forwardButtonElement.addEventListener('click', async () => {
+  await window.tabApi.forward();
+});
+
+reloadButtonElement.addEventListener('click', async () => {
+  await window.tabApi.reload();
+});

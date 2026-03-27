@@ -70,6 +70,33 @@ class TabManager {
     return true;
   }
 
+  goBack() {
+    const activeTab = this.getActiveTab();
+    if (!activeTab || !activeTab.view.webContents.canGoBack()) {
+      return false;
+    }
+    activeTab.view.webContents.goBack();
+    return true;
+  }
+
+  goForward() {
+    const activeTab = this.getActiveTab();
+    if (!activeTab || !activeTab.view.webContents.canGoForward()) {
+      return false;
+    }
+    activeTab.view.webContents.goForward();
+    return true;
+  }
+
+  reloadActiveTab() {
+    const activeTab = this.getActiveTab();
+    if (!activeTab) {
+      return false;
+    }
+    activeTab.view.webContents.reload();
+    return true;
+  }
+
   getActiveTab() {
     return this.tabs.find((tab) => tab.id === this.activeTabId) || null;
   }

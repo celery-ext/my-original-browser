@@ -6,6 +6,9 @@ contextBridge.exposeInMainWorld('tabApi', {
   switch: (id) => ipcRenderer.invoke('tabs:switch', id),
   close: (id) => ipcRenderer.invoke('tabs:close', id),
   navigate: (url) => ipcRenderer.invoke('tabs:navigate', url),
+  back: () => ipcRenderer.invoke('tabs:back'),
+  forward: () => ipcRenderer.invoke('tabs:forward'),
+  reload: () => ipcRenderer.invoke('tabs:reload'),
   onUpdated: (callback) => {
     ipcRenderer.on('tabs:updated', (_, tabs) => callback(tabs));
   },
