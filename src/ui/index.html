@@ -10,15 +10,123 @@
         font-family: Arial, sans-serif;
       }
 
-      .tab-bar {
-        height: 96px;
+      .chrome-root {
         display: flex;
         flex-direction: column;
-        align-items: stretch;
-        gap: 6px;
-        padding: 8px 8px 0;
         border-bottom: 1px solid #ddd;
         box-sizing: border-box;
+        background: #f5f5f5;
+      }
+
+      .chrome-row {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        height: 40px;
+        padding: 0 6px 0 8px;
+        box-sizing: border-box;
+        flex-shrink: 0;
+        -webkit-app-region: drag;
+      }
+
+      .chrome-row .no-drag {
+        -webkit-app-region: no-drag;
+      }
+
+      .app-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        flex-shrink: 0;
+        color: #333;
+        border: none;
+        background: transparent;
+        padding: 0;
+        cursor: pointer;
+        border-radius: 4px;
+      }
+
+      .app-icon:hover {
+        background: rgba(0, 0, 0, 0.06);
+      }
+
+      .menu-strip {
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+      }
+
+      /* Keeps address bar position after removing the Menu button (approx. old .menu-tab width). */
+      .menu-placeholder {
+        width: 64px;
+        min-width: 64px;
+        height: 28px;
+        flex-shrink: 0;
+        pointer-events: none;
+      }
+
+      .toolbar-inline {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex: 1;
+        min-width: 0;
+      }
+
+      .nav-button {
+        width: 28px;
+        height: 28px;
+        border-radius: 4px;
+        border: 1px solid #ccc;
+        background: #f7f7f7;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+
+      .address-bar {
+        width: 100%;
+        height: 28px;
+        box-sizing: border-box;
+      }
+
+      #addressForm {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .window-controls {
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+        margin-left: 4px;
+      }
+
+      .window-control-button {
+        width: 36px;
+        height: 28px;
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        font-size: 12px;
+        line-height: 1;
+        color: #333;
+      }
+
+      .window-control-button:hover {
+        background: rgba(0, 0, 0, 0.08);
+      }
+
+      .window-control-button.is-close:hover {
+        background: #e81123;
+        color: #fff;
+      }
+
+      .tab-strip {
+        padding: 4px 8px 4px;
+        background: #fff;
+        -webkit-app-region: no-drag;
       }
 
       .tab-list {
@@ -94,57 +202,51 @@
         cursor: pointer;
       }
 
-      .toolbar {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-      }
-
-      .nav-button {
-        width: 28px;
-        height: 28px;
-        border-radius: 4px;
-        border: 1px solid #ccc;
-        background: #f7f7f7;
-        cursor: pointer;
-      }
-
-      .address-bar {
-        width: 100%;
-        height: 30px;
-        box-sizing: border-box;
-      }
-
-      #addressForm {
-        flex: 1;
-        min-width: 0;
-      }
-
-      #reloadButton {
-        flex: 0 0 auto;
-      }
-
       .hidden {
         display: none;
       }
     </style>
   </head>
   <body>
-    <div class="tab-bar">
-      <div class="toolbar">
-        <button id="backButton" class="nav-button" type="button">&lt;</button>
-        <button id="forwardButton" class="nav-button" type="button">&gt;</button>
-        <form id="addressForm">
-          <input
-            id="addressInput"
-            class="address-bar"
-            type="text"
-            placeholder="https://example.com"
-          />
-        </form>
-        <button id="reloadButton" class="nav-button" type="button">R</button>
+    <div class="chrome-root">
+      <div class="chrome-row">
+        <button
+          id="appIconButton"
+          type="button"
+          class="app-icon no-drag"
+          aria-label="Application menu"
+          title="Menu"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" />
+            <circle cx="12" cy="12" r="4" fill="currentColor" />
+          </svg>
+        </button>
+        <div class="menu-strip no-drag" aria-hidden="true">
+          <div class="menu-placeholder"></div>
+        </div>
+        <div class="toolbar-inline no-drag">
+          <button id="backButton" class="nav-button" type="button">&lt;</button>
+          <button id="forwardButton" class="nav-button" type="button">&gt;</button>
+          <form id="addressForm">
+            <input
+              id="addressInput"
+              class="address-bar"
+              type="text"
+              placeholder="Search or enter address"
+            />
+          </form>
+          <button id="reloadButton" class="nav-button" type="button">R</button>
+        </div>
+        <div class="window-controls no-drag">
+          <button id="minimizeButton" class="window-control-button" type="button" title="Minimize">&#8211;</button>
+          <button id="maximizeButton" class="window-control-button" type="button" title="Maximize">&#9633;</button>
+          <button id="closeButton" class="window-control-button is-close" type="button" title="Close">&#10005;</button>
+        </div>
       </div>
-      <div id="tabList" class="tab-list"></div>
+      <div class="tab-strip">
+        <div id="tabList" class="tab-list"></div>
+      </div>
     </div>
     <script src="./renderer.js"></script>
   </body>

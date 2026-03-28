@@ -4,6 +4,10 @@ const forwardButtonElement = document.getElementById('forwardButton');
 const reloadButtonElement = document.getElementById('reloadButton');
 const addressFormElement = document.getElementById('addressForm');
 const addressInputElement = document.getElementById('addressInput');
+const minimizeButtonElement = document.getElementById('minimizeButton');
+const maximizeButtonElement = document.getElementById('maximizeButton');
+const closeButtonElement = document.getElementById('closeButton');
+const appIconButtonElement = document.getElementById('appIconButton');
 
 let tabsState = [];
 let draggingTabId = null;
@@ -160,4 +164,27 @@ forwardButtonElement.addEventListener('click', async () => {
 
 reloadButtonElement.addEventListener('click', async () => {
   await window.tabApi.reload();
+});
+
+appIconButtonElement.addEventListener('click', async () => {
+  if (!window.chromeApi) {
+    return;
+  }
+  const rect = appIconButtonElement.getBoundingClientRect();
+  await window.chromeApi.showMenu({
+    x: rect.left,
+    y: rect.bottom,
+  });
+});
+
+minimizeButtonElement.addEventListener('click', async () => {
+  await window.chromeApi.minimize();
+});
+
+maximizeButtonElement.addEventListener('click', async () => {
+  await window.chromeApi.maximizeToggle();
+});
+
+closeButtonElement.addEventListener('click', async () => {
+  await window.chromeApi.close();
 });

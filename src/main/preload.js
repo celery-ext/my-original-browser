@@ -14,3 +14,10 @@ contextBridge.exposeInMainWorld('tabApi', {
     ipcRenderer.on('tabs:updated', (_, tabs) => callback(tabs));
   },
 });
+
+contextBridge.exposeInMainWorld('chromeApi', {
+  showMenu: (anchor) => ipcRenderer.invoke('menu:popup', anchor),
+  minimize: () => ipcRenderer.invoke('window:minimize'),
+  maximizeToggle: () => ipcRenderer.invoke('window:maximize-toggle'),
+  close: () => ipcRenderer.invoke('window:close'),
+});

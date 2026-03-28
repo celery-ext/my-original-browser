@@ -1,15 +1,106 @@
 const path = require('path');
-const { app, BrowserWindow, ipcMain, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Menu } = require('electron');
 const { pathToFileURL } = require('url');
 const { TabManager } = require('../features/tab/tabManager');
 
-const UI_HEADER_HEIGHT = 88;
+const CHROME_ROW_HEIGHT = 40;
+const TAB_STRIP_HEIGHT = 36;
+const UI_HEADER_HEIGHT = CHROME_ROW_HEIGHT + TAB_STRIP_HEIGHT;
 const WINDOW_MARGIN = 40;
+
+function buildApplicationMenu(tabManager, win) {
+  return Menu.buildFromTemplate([
+    {
+      label: 'File',
+      submenu: [
+        {
+          label: 'New Tab',
+          accelerator: 'CmdOrCtrl+T',
+          click: () => {
+            tabManager.createTab();
+            tabManager.emitUpdated();
+          },
+        },
+        { type: 'separator' },
+        {
+          label: 'Exit',
+          click: () => {
+            app.quit();
+          },
+        },
+      ],
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'selectAll' },
+      ],
+    },
+    {
+      label: 'View',
+      submenu: [
+        {
+          label: 'Reload',
+          accelerator: 'CmdOrCtrl+R',
+          click: () => {
+            tabManager.reloadActiveTab();
+            tabManager.emitUpdated();
+          },
+        },
+        {
+          label: 'Force Reload',
+          accelerator: 'CmdOrCtrl+Shift+R',
+          click: () => {
+            const active = tabManager.getActiveTab();
+            if (active) {
+              active.view.webContents.reloadIgnoringCache();
+            }
+          },
+        },
+        { type: 'separator' },
+        { role: 'toggleDevTools' },
+      ],
+    },
+    {
+      label: 'Window',
+      submenu: [
+        { role: 'minimize' },
+        {
+          label: 'Zoom',
+          click: () => {
+            if (win.isMaximized()) {
+              win.unmaximize();
+            } else {
+              win.maximize();
+            }
+          },
+        },
+        { role: 'close' },
+      ],
+    },
+    {
+      label: 'Help',
+      submenu: [
+        {
+          label: 'About',
+          click: () => {},
+        },
+      ],
+    },
+  ]);
+}
 
 function createWindow() {
   const win = new BrowserWindow({
     width: 1200,
     height: 800,
+    frame: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -21,6 +112,7 @@ function createWindow() {
   const startPageUrl = pathToFileURL(startPagePath).href;
 
   const tabManager = new TabManager(win, UI_HEADER_HEIGHT, startPageUrl);
+  const applicationMenu = buildApplicationMenu(tabManager, win);
 
   function clampWindowSizeToWorkArea() {
     if (win.isMaximized() || win.isFullScreen()) {
@@ -111,6 +203,33 @@ function createWindow() {
   ipcMain.handle('tabs:reload', () => {
     tabManager.reloadActiveTab();
     return tabManager.getTabSummaries();
+  });
+
+  ipcMain.handle('menu:popup', (event, anchor) => {
+    if (!anchor) {
+      return;
+    }
+    applicationMenu.popup({
+      window: win,
+      x: Math.round(anchor.x),
+      y: Math.round(anchor.y),
+    });
+  });
+
+  ipcMain.handle('window:minimize', () => {
+    win.minimize();
+  });
+
+  ipcMain.handle('window:maximize-toggle', () => {
+    if (win.isMaximized()) {
+      win.unmaximize();
+    } else {
+      win.maximize();
+    }
+  });
+
+  ipcMain.handle('window:close', () => {
+    win.close();
   });
 
   win.on('resize', () => {
