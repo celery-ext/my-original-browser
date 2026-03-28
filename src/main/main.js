@@ -8,7 +8,7 @@ const TAB_STRIP_HEIGHT = 36;
 const UI_HEADER_HEIGHT = CHROME_ROW_HEIGHT + TAB_STRIP_HEIGHT;
 const WINDOW_MARGIN = 40;
 
-function buildApplicationMenu(tabManager, win) {
+function buildApplicationMenu(tabManager, win, onOpenSettings) {
   return Menu.buildFromTemplate([
     {
       label: 'File',
@@ -85,6 +85,13 @@ function buildApplicationMenu(tabManager, win) {
       ],
     },
     {
+      label: 'Settings',
+      accelerator: 'CmdOrCtrl+,',
+      click: () => {
+        onOpenSettings();
+      },
+    },
+    {
       label: 'Help',
       submenu: [
         {
@@ -112,7 +119,37 @@ function createWindow() {
   const startPageUrl = pathToFileURL(startPagePath).href;
 
   const tabManager = new TabManager(win, UI_HEADER_HEIGHT, startPageUrl);
-  const applicationMenu = buildApplicationMenu(tabManager, win);
+
+  let settingsWindow = null;
+  function openSettingsWindow() {
+    if (settingsWindow && !settingsWindow.isDestroyed()) {
+      settingsWindow.focus();
+      return;
+    }
+
+    settingsWindow = new BrowserWindow({
+      width: 520,
+      height: 560,
+      parent: win,
+      modal: false,
+      show: false,
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+
+    settingsWindow.once('ready-to-show', () => {
+      settingsWindow.show();
+    });
+
+    settingsWindow.loadFile(path.join(__dirname, '../ui/settings/settings.html'));
+    settingsWindow.on('closed', () => {
+      settingsWindow = null;
+    });
+  }
+
+  const applicationMenu = buildApplicationMenu(tabManager, win, openSettingsWindow);
 
   function clampWindowSizeToWorkArea() {
     if (win.isMaximized() || win.isFullScreen()) {
