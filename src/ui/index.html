@@ -67,6 +67,61 @@
         pointer-events: none;
       }
 
+      .menu-strip-bar {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        flex-shrink: 0;
+      }
+
+      .menu-strip-item {
+        border: none;
+        background: transparent;
+        padding: 4px 8px;
+        font-size: 13px;
+        cursor: pointer;
+        border-radius: 4px;
+        color: #222;
+      }
+
+      .menu-strip-item:hover {
+        background: rgba(0, 0, 0, 0.06);
+      }
+
+      body.menu-mode-menuStrip .app-icon-slot {
+        display: none;
+      }
+
+      body.menu-mode-menuStrip .menu-strip-spacer .menu-placeholder {
+        display: none;
+        width: 0;
+        min-width: 0;
+      }
+
+      body.menu-mode-iconPopup #menuStripBar {
+        display: none !important;
+      }
+
+      body.menu-mode-menuStrip #menuStripBar {
+        display: flex !important;
+      }
+
+      .chrome-root[data-tab-position='top'] {
+        flex-direction: column;
+      }
+
+      .chrome-root[data-tab-position='bottom'] {
+        flex-direction: column;
+      }
+
+      .chrome-root[data-tab-position='left'] {
+        flex-direction: row;
+      }
+
+      .chrome-root[data-tab-position='right'] {
+        flex-direction: row-reverse;
+      }
+
       .toolbar-inline {
         display: flex;
         align-items: center;
@@ -207,13 +262,13 @@
       }
     </style>
   </head>
-  <body>
-    <div class="chrome-root">
+  <body class="menu-mode-iconPopup tab-position-top">
+    <div id="chromeRoot" class="chrome-root" data-tab-position="top">
       <div class="chrome-row">
         <button
           id="appIconButton"
           type="button"
-          class="app-icon no-drag"
+          class="app-icon no-drag app-icon-slot"
           aria-label="Application menu"
           title="Menu"
         >
@@ -222,7 +277,15 @@
             <circle cx="12" cy="12" r="4" fill="currentColor" />
           </svg>
         </button>
-        <div class="menu-strip no-drag" aria-hidden="true">
+        <div id="menuStripBar" class="menu-strip-bar no-drag" role="menubar" aria-label="Application">
+          <button type="button" class="menu-strip-item" data-menu-cat="file">File</button>
+          <button type="button" class="menu-strip-item" data-menu-cat="edit">Edit</button>
+          <button type="button" class="menu-strip-item" data-menu-cat="view">View</button>
+          <button type="button" class="menu-strip-item" data-menu-cat="window">Window</button>
+          <button type="button" class="menu-strip-item" data-menu-cat="settings">Settings</button>
+          <button type="button" class="menu-strip-item" data-menu-cat="help">Help</button>
+        </div>
+        <div class="menu-strip no-drag menu-strip-spacer" aria-hidden="true">
           <div class="menu-placeholder"></div>
         </div>
         <div class="toolbar-inline no-drag">

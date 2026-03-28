@@ -17,7 +17,18 @@ contextBridge.exposeInMainWorld('tabApi', {
 
 contextBridge.exposeInMainWorld('chromeApi', {
   showMenu: (anchor) => ipcRenderer.invoke('menu:popup', anchor),
+  showMenuCategory: (menuId, anchor) =>
+    ipcRenderer.invoke('menu:popupCategory', menuId, anchor),
   minimize: () => ipcRenderer.invoke('window:minimize'),
   maximizeToggle: () => ipcRenderer.invoke('window:maximize-toggle'),
   close: () => ipcRenderer.invoke('window:close'),
+});
+
+contextBridge.exposeInMainWorld('settingsApi', {
+  get: () => ipcRenderer.invoke('settings:get'),
+  set: (partial) => ipcRenderer.invoke('settings:set', partial),
+  openWindow: () => ipcRenderer.invoke('settings:openWindow'),
+  onChanged: (callback) => {
+    ipcRenderer.on('settings:changed', (_, settings) => callback(settings));
+  },
 });

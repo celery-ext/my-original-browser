@@ -2,88 +2,93 @@ const path = require('path');
 const { app, BrowserWindow, ipcMain, screen, Menu } = require('electron');
 const { pathToFileURL } = require('url');
 const { TabManager } = require('../features/tab/tabManager');
+const { loadSettings, saveSettings } = require('../infrastructure/appSettingsStore');
 
 const CHROME_ROW_HEIGHT = 40;
 const TAB_STRIP_HEIGHT = 36;
 const UI_HEADER_HEIGHT = CHROME_ROW_HEIGHT + TAB_STRIP_HEIGHT;
 const WINDOW_MARGIN = 40;
 
+function createMenuTemplateParts(tabManager, win, onOpenSettings) {
+  return {
+    file: [
+      {
+        label: 'New Tab',
+        accelerator: 'CmdOrCtrl+T',
+        click: () => {
+          tabManager.createTab();
+          tabManager.emitUpdated();
+        },
+      },
+      { type: 'separator' },
+      {
+        label: 'Exit',
+        click: () => {
+          app.quit();
+        },
+      },
+    ],
+    edit: [
+      { role: 'undo' },
+      { role: 'redo' },
+      { type: 'separator' },
+      { role: 'cut' },
+      { role: 'copy' },
+      { role: 'paste' },
+      { role: 'selectAll' },
+    ],
+    view: [
+      {
+        label: 'Reload',
+        accelerator: 'CmdOrCtrl+R',
+        click: () => {
+          tabManager.reloadActiveTab();
+          tabManager.emitUpdated();
+        },
+      },
+      {
+        label: 'Force Reload',
+        accelerator: 'CmdOrCtrl+Shift+R',
+        click: () => {
+          const active = tabManager.getActiveTab();
+          if (active) {
+            active.view.webContents.reloadIgnoringCache();
+          }
+        },
+      },
+      { type: 'separator' },
+      { role: 'toggleDevTools' },
+    ],
+    window: [
+      { role: 'minimize' },
+      {
+        label: 'Zoom',
+        click: () => {
+          if (win.isMaximized()) {
+            win.unmaximize();
+          } else {
+            win.maximize();
+          }
+        },
+      },
+      { role: 'close' },
+    ],
+    help: [
+      {
+        label: 'About',
+        click: () => {},
+      },
+    ],
+  };
+}
+
 function buildApplicationMenu(tabManager, win, onOpenSettings) {
+  const parts = createMenuTemplateParts(tabManager, win, onOpenSettings);
   return Menu.buildFromTemplate([
-    {
-      label: 'File',
-      submenu: [
-        {
-          label: 'New Tab',
-          accelerator: 'CmdOrCtrl+T',
-          click: () => {
-            tabManager.createTab();
-            tabManager.emitUpdated();
-          },
-        },
-        { type: 'separator' },
-        {
-          label: 'Exit',
-          click: () => {
-            app.quit();
-          },
-        },
-      ],
-    },
-    {
-      label: 'Edit',
-      submenu: [
-        { role: 'undo' },
-        { role: 'redo' },
-        { type: 'separator' },
-        { role: 'cut' },
-        { role: 'copy' },
-        { role: 'paste' },
-        { role: 'selectAll' },
-      ],
-    },
-    {
-      label: 'View',
-      submenu: [
-        {
-          label: 'Reload',
-          accelerator: 'CmdOrCtrl+R',
-          click: () => {
-            tabManager.reloadActiveTab();
-            tabManager.emitUpdated();
-          },
-        },
-        {
-          label: 'Force Reload',
-          accelerator: 'CmdOrCtrl+Shift+R',
-          click: () => {
-            const active = tabManager.getActiveTab();
-            if (active) {
-              active.view.webContents.reloadIgnoringCache();
-            }
-          },
-        },
-        { type: 'separator' },
-        { role: 'toggleDevTools' },
-      ],
-    },
-    {
-      label: 'Window',
-      submenu: [
-        { role: 'minimize' },
-        {
-          label: 'Zoom',
-          click: () => {
-            if (win.isMaximized()) {
-              win.unmaximize();
-            } else {
-              win.maximize();
-            }
-          },
-        },
-        { role: 'close' },
-      ],
-    },
+    { label: 'File', submenu: parts.file },
+    { label: 'Edit', submenu: parts.edit },
+    { label: 'View', submenu: parts.view },
+    { label: 'Window', submenu: parts.window },
     {
       label: 'Settings',
       accelerator: 'CmdOrCtrl+,',
@@ -91,16 +96,19 @@ function buildApplicationMenu(tabManager, win, onOpenSettings) {
         onOpenSettings();
       },
     },
-    {
-      label: 'Help',
-      submenu: [
-        {
-          label: 'About',
-          click: () => {},
-        },
-      ],
-    },
+    { label: 'Help', submenu: parts.help },
   ]);
+}
+
+function buildCategoryMenus(tabManager, win, onOpenSettings) {
+  const parts = createMenuTemplateParts(tabManager, win, onOpenSettings);
+  return {
+    file: Menu.buildFromTemplate(parts.file),
+    edit: Menu.buildFromTemplate(parts.edit),
+    view: Menu.buildFromTemplate(parts.view),
+    window: Menu.buildFromTemplate(parts.window),
+    help: Menu.buildFromTemplate(parts.help),
+  };
 }
 
 function createWindow() {
@@ -129,11 +137,12 @@ function createWindow() {
 
     settingsWindow = new BrowserWindow({
       width: 520,
-      height: 560,
+      height: 640,
       parent: win,
       modal: false,
       show: false,
       webPreferences: {
+        preload: path.join(__dirname, 'settingsPreload.js'),
         contextIsolation: true,
         nodeIntegration: false,
       },
@@ -150,6 +159,39 @@ function createWindow() {
   }
 
   const applicationMenu = buildApplicationMenu(tabManager, win, openSettingsWindow);
+  const categoryMenus = buildCategoryMenus(tabManager, win, openSettingsWindow);
+
+  function broadcastSettings(settings) {
+    BrowserWindow.getAllWindows().forEach((browserWindow) => {
+      if (!browserWindow.isDestroyed()) {
+        browserWindow.webContents.send('settings:changed', settings);
+      }
+    });
+  }
+
+  ipcMain.handle('settings:get', () => loadSettings());
+
+  ipcMain.handle('settings:set', (_, patch) => {
+    const next = saveSettings(patch);
+    broadcastSettings(next);
+    return next;
+  });
+
+  ipcMain.handle('settings:openWindow', () => {
+    openSettingsWindow();
+  });
+
+  ipcMain.handle('menu:popupCategory', (event, menuId, anchor) => {
+    const menu = categoryMenus[menuId];
+    if (!menu || !anchor) {
+      return;
+    }
+    menu.popup({
+      window: win,
+      x: Math.round(anchor.x),
+      y: Math.round(anchor.y),
+    });
+  });
 
   function clampWindowSizeToWorkArea() {
     if (win.isMaximized() || win.isFullScreen()) {

@@ -8,6 +8,7 @@ const minimizeButtonElement = document.getElementById('minimizeButton');
 const maximizeButtonElement = document.getElementById('maximizeButton');
 const closeButtonElement = document.getElementById('closeButton');
 const appIconButtonElement = document.getElementById('appIconButton');
+const chromeRootElement = document.getElementById('chromeRoot');
 
 let tabsState = [];
 let draggingTabId = null;
@@ -152,6 +153,73 @@ window.tabApi.onUpdated((tabs) => {
   renderTabs();
 });
 
+function applyMenuDisplayMode(mode) {
+  document.body.classList.remove('menu-mode-iconPopup', 'menu-mode-menuStrip');
+  if (mode === 'menuStrip') {
+    document.body.classList.add('menu-mode-menuStrip');
+  } else {
+    document.body.classList.add('menu-mode-iconPopup');
+  }
+}
+
+function applyTabBarPosition(position) {
+  if (!chromeRootElement) {
+    return;
+  }
+  chromeRootElement.dataset.tabPosition = position;
+  document.body.classList.remove(
+    'tab-position-top',
+    'tab-position-bottom',
+    'tab-position-left',
+    'tab-position-right',
+  );
+  document.body.classList.add(`tab-position-${position}`);
+}
+
+async function initChromeSettings() {
+  if (!window.settingsApi) {
+    return;
+  }
+  const initial = await window.settingsApi.get();
+  applyMenuDisplayMode(initial.menuDisplayMode);
+  applyTabBarPosition(initial.tabBarPosition);
+  window.settingsApi.onChanged((next) => {
+    applyMenuDisplayMode(next.menuDisplayMode);
+    applyTabBarPosition(next.tabBarPosition);
+  });
+}
+
+function wireMenuStrip() {
+  const strip = document.getElementById('menuStripBar');
+  if (!strip) {
+    return;
+  }
+  strip.querySelectorAll('[data-menu-cat]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const cat = button.getAttribute('data-menu-cat');
+      if (!cat) {
+        return;
+      }
+      if (cat === 'settings') {
+        if (window.settingsApi) {
+          await window.settingsApi.openWindow();
+        }
+        return;
+      }
+      if (!window.chromeApi) {
+        return;
+      }
+      const rect = button.getBoundingClientRect();
+      await window.chromeApi.showMenuCategory(cat, {
+        x: rect.left,
+        y: rect.bottom,
+      });
+    });
+  });
+}
+
+void initChromeSettings();
+wireMenuStrip();
 refreshTabs();
 
 backButtonElement.addEventListener('click', async () => {

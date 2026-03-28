@@ -12,18 +12,88 @@
         color: #111;
       }
       h1 {
-        margin: 0 0 12px 0;
+        margin: 0 0 16px 0;
         font-size: 20px;
       }
-      p {
-        margin: 0;
-        color: #555;
+      section {
+        margin-bottom: 24px;
+      }
+      h2 {
+        margin: 0 0 10px 0;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .hint {
+        margin: 0 0 12px 0;
+        color: #666;
+        font-size: 13px;
         line-height: 1.5;
+      }
+      .radio-row {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .radio-row label {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      .tab-position-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        max-width: 220px;
+      }
+      .tab-position-button {
+        padding: 10px 12px;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        background: #f7f7f7;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      .tab-position-button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .tab-position-button.is-active:not(:disabled) {
+        border-color: #6c8cff;
+        background: #e8f0ff;
       }
     </style>
   </head>
   <body>
     <h1>Settings</h1>
-    <p>ここに設定項目を順次追加できます。</p>
+
+    <section>
+      <h2>メニューの表示</h2>
+      <p class="hint">アイコンから開く方式と、メニュー行を常に表示する方式を切り替えられます。</p>
+      <div class="radio-row">
+        <label>
+          <input type="radio" name="menuDisplayMode" value="iconPopup" />
+          <span>アイコンをクリックしてメニューを表示（現在）</span>
+        </label>
+        <label>
+          <input type="radio" name="menuDisplayMode" value="menuStrip" />
+          <span>メニューを常に表示（以前のパターン）</span>
+        </label>
+      </div>
+    </section>
+
+    <section>
+      <h2>タブの位置</h2>
+      <p class="hint">現在は「上」のみ利用可能です。下・左・右は今後の切り替え用です。</p>
+      <div class="tab-position-grid">
+        <button type="button" class="tab-position-button" data-tab-position="top">上</button>
+        <button type="button" class="tab-position-button" data-tab-position="right" disabled>右</button>
+        <button type="button" class="tab-position-button" data-tab-position="left" disabled>左</button>
+        <button type="button" class="tab-position-button" data-tab-position="bottom" disabled>下</button>
+      </div>
+    </section>
+
+    <script src="./settingsPage.js"></script>
   </body>
 </html>
