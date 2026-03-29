@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>My Original Browser</title>
     <style>
+      /* main.js の CHROME_ROW_HEIGHT / TAB_STRIP_HEIGHT と一致させる */
+      :root {
+        --chrome-row-h: 40px;
+        --tab-strip-h: 36px;
+        --ui-header-h: calc(var(--chrome-row-h) + var(--tab-strip-h));
+      }
+
       body {
         margin: 0;
         font-family: Arial, sans-serif;
@@ -16,6 +23,27 @@
         border-bottom: 1px solid #ddd;
         box-sizing: border-box;
         background: #f5f5f5;
+      }
+
+      body.chrome-extra-tab-spacer.tab-position-top .chrome-root {
+        border-bottom: none;
+      }
+
+      /* タブ下余白あり: メイン（BrowserView）の上端に区切り線（余白の下辺） */
+      .main-content-top-border {
+        display: none;
+        position: fixed;
+        left: 0;
+        right: 0;
+        height: 1px;
+        background: #ddd;
+        z-index: 2147483646;
+        pointer-events: none;
+      }
+
+      body.chrome-extra-tab-spacer.tab-position-top .main-content-top-border {
+        display: block;
+        top: calc(var(--ui-header-h) + var(--tab-strip-h) - 1px);
       }
 
       .chrome-row {
@@ -179,16 +207,34 @@
       }
 
       .tab-strip {
+        display: flex;
+        align-items: flex-end;
+        gap: 8px;
         padding: 4px 8px 4px;
         background: #fff;
         -webkit-app-region: no-drag;
+      }
+
+      .tab-strip-spacer-toggle {
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+        margin: 0;
+        padding-bottom: 2px;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .tab-strip-spacer-toggle input {
+        margin: 0;
       }
 
       .tab-list {
         display: flex;
         gap: 0;
         overflow-x: auto;
-        width: 100%;
+        flex: 1;
+        min-width: 0;
         align-items: flex-end;
       }
 
@@ -308,9 +354,17 @@
         </div>
       </div>
       <div class="tab-strip">
+        <label class="tab-strip-spacer-toggle no-drag" title="タブ行の高さ分、下のページを下げます（ダッシュボード以外）">
+          <input
+            type="checkbox"
+            id="extraTabRowSpacer"
+            aria-label="タブ下に余白を追加（ダッシュボード以外）"
+          />
+        </label>
         <div id="tabList" class="tab-list"></div>
       </div>
     </div>
+    <div id="mainContentTopBorder" class="main-content-top-border" aria-hidden="true"></div>
     <script src="./renderer.js"></script>
   </body>
 </html>

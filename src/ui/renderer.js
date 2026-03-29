@@ -9,6 +9,7 @@ const maximizeButtonElement = document.getElementById('maximizeButton');
 const closeButtonElement = document.getElementById('closeButton');
 const appIconButtonElement = document.getElementById('appIconButton');
 const chromeRootElement = document.getElementById('chromeRoot');
+const extraTabRowSpacerInput = document.getElementById('extraTabRowSpacer');
 
 let tabsState = [];
 let draggingTabId = null;
@@ -99,6 +100,7 @@ function renderTabs() {
 
   const activeTab = getActiveTab();
   addressInputElement.value = normalizeAddressValue(activeTab?.url);
+  syncSpacerChromeUi();
 }
 
 function clearTabDropMarkers() {
@@ -176,6 +178,21 @@ function applyTabBarPosition(position) {
   document.body.classList.add(`tab-position-${position}`);
 }
 
+function applyExtraTabRowSpacer(checked) {
+  if (extraTabRowSpacerInput) {
+    extraTabRowSpacerInput.checked = !!checked;
+  }
+  syncSpacerChromeUi();
+}
+
+/** 設定 ON かつアクティブがダッシュボードでないときだけ余白用の区切り線を表示 */
+function syncSpacerChromeUi() {
+  const checked = extraTabRowSpacerInput?.checked ?? false;
+  const active = getActiveTab();
+  const showSpacerChrome = checked && active && !active.isDashboard;
+  document.body.classList.toggle('chrome-extra-tab-spacer', showSpacerChrome);
+}
+
 async function initChromeSettings() {
   if (!window.settingsApi) {
     return;
@@ -183,9 +200,16 @@ async function initChromeSettings() {
   const initial = await window.settingsApi.get();
   applyMenuDisplayMode(initial.menuDisplayMode);
   applyTabBarPosition(initial.tabBarPosition);
+  applyExtraTabRowSpacer(initial.extraTabRowSpacer);
+  if (extraTabRowSpacerInput) {
+    extraTabRowSpacerInput.addEventListener('change', async () => {
+      await window.settingsApi.set({ extraTabRowSpacer: extraTabRowSpacerInput.checked });
+    });
+  }
   window.settingsApi.onChanged((next) => {
     applyMenuDisplayMode(next.menuDisplayMode);
     applyTabBarPosition(next.tabBarPosition);
+    applyExtraTabRowSpacer(next.extraTabRowSpacer);
   });
 }
 

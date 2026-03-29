@@ -5,6 +5,9 @@ class TabManager {
     this.window = window;
     this.tabBarHeight = tabBarHeight;
     this.startPageUrl = startPageUrl;
+    this.tabStripRowHeight = options.tabStripRowHeight ?? 36;
+    /** タブ行の高さ分、BrowserView の上端を下げる（全タブ共通） */
+    this.extraTabStripSpacerPx = 0;
     this.settings = {
       // Future settings can replace this with another strategy.
       newTabUrlMode: options.newTabUrlMode || 'dashboard',
@@ -14,6 +17,11 @@ class TabManager {
     this.activeTabId = null;
     this.lastId = 0;
     this.dashboardTabId = null;
+  }
+
+  setExtraTabStripSpacer(enabled) {
+    this.extraTabStripSpacerPx = enabled ? this.tabStripRowHeight : 0;
+    this.resizeActiveView();
   }
 
   createDashboardTab() {
@@ -204,11 +212,15 @@ class TabManager {
     }
 
     const [width, height] = this.window.getContentSize();
+    // dashboardTabId は createDashboardTab の末尾でしか入らないため、初回 switchTab 時は id 比較だと未設定になる。tab.isDashboard を使う。
+    const isDashboard = activeTab.isDashboard === true;
+    const extraBelowTabs = isDashboard ? 0 : this.extraTabStripSpacerPx;
+    const top = this.tabBarHeight + extraBelowTabs;
     activeTab.view.setBounds({
       x: 0,
-      y: this.tabBarHeight,
+      y: top,
       width,
-      height: Math.max(0, height - this.tabBarHeight),
+      height: Math.max(0, height - top),
     });
   }
 

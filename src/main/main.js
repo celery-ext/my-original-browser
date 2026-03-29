@@ -126,7 +126,11 @@ function createWindow() {
   const startPagePath = path.join(__dirname, '../ui/start/start.html');
   const startPageUrl = pathToFileURL(startPagePath).href;
 
-  const tabManager = new TabManager(win, UI_HEADER_HEIGHT, startPageUrl);
+  const initialSettings = loadSettings();
+  const tabManager = new TabManager(win, UI_HEADER_HEIGHT, startPageUrl, {
+    tabStripRowHeight: TAB_STRIP_HEIGHT,
+  });
+  tabManager.setExtraTabStripSpacer(!!initialSettings.extraTabRowSpacer);
 
   let settingsWindow = null;
   function openSettingsWindow() {
@@ -173,6 +177,7 @@ function createWindow() {
 
   ipcMain.handle('settings:set', (_, patch) => {
     const next = saveSettings(patch);
+    tabManager.setExtraTabStripSpacer(!!next.extraTabRowSpacer);
     broadcastSettings(next);
     return next;
   });

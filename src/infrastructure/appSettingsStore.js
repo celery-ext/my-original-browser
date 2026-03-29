@@ -5,6 +5,7 @@ const { app } = require('electron');
 const DEFAULTS = {
   menuDisplayMode: 'iconPopup',
   tabBarPosition: 'top',
+  extraTabRowSpacer: false,
 };
 
 function getSettingsPath() {
