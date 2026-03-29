@@ -238,6 +238,22 @@
         align-items: flex-end;
       }
 
+      /* 余白行: 上段と同じタブを左詰め（チェックボックスなし） */
+      .tab-strip-mirror {
+        display: none;
+        align-items: flex-end;
+        padding: 4px 8px 4px;
+        background: #fff;
+        box-sizing: border-box;
+        flex-shrink: 0;
+        min-height: var(--tab-strip-h);
+        -webkit-app-region: no-drag;
+      }
+
+      body.chrome-extra-tab-spacer.tab-position-top .tab-strip-mirror {
+        display: flex;
+      }
+
       .tab-item {
         display: inline-flex;
         align-items: center;
@@ -362,6 +378,9 @@
           />
         </label>
         <div id="tabList" class="tab-list"></div>
+      </div>
+      <div id="tabStripMirror" class="tab-strip-mirror no-drag" aria-hidden="true">
+        <div id="tabListMirror" class="tab-list"></div>
       </div>
     </div>
     <div id="mainContentTopBorder" class="main-content-top-border" aria-hidden="true"></div>

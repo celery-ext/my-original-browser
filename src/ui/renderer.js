@@ -1,4 +1,5 @@
 const tabListElement = document.getElementById('tabList');
+const tabListMirrorElement = document.getElementById('tabListMirror');
 const backButtonElement = document.getElementById('backButton');
 const forwardButtonElement = document.getElementById('forwardButton');
 const reloadButtonElement = document.getElementById('reloadButton');
@@ -25,67 +26,69 @@ function shortenTitle(value) {
   return value;
 }
 
-function renderTabs() {
-  tabListElement.innerHTML = '';
+function createTabItemButton(tab) {
+  const tabButton = document.createElement('button');
+  tabButton.className = `tab-item${tab.isActive ? ' is-active' : ''}`;
+  tabButton.type = 'button';
+  tabButton.draggable = !tab.isDashboard;
+  tabButton.dataset.tabId = String(tab.id);
+  const titleElement = document.createElement('span');
+  titleElement.className = 'tab-title';
+  titleElement.textContent = shortenTitle(tab.title);
+  tabButton.addEventListener('click', async () => {
+    await window.tabApi.switch(tab.id);
+  });
 
-  tabsState.forEach((tab) => {
-    const tabButton = document.createElement('button');
-    tabButton.className = `tab-item${tab.isActive ? ' is-active' : ''}`;
-    tabButton.type = 'button';
-    tabButton.draggable = !tab.isDashboard;
-    tabButton.dataset.tabId = String(tab.id);
-    const titleElement = document.createElement('span');
-    titleElement.className = 'tab-title';
-    titleElement.textContent = shortenTitle(tab.title);
-    tabButton.addEventListener('click', async () => {
-      await window.tabApi.switch(tab.id);
-    });
+  const closeButton = document.createElement('button');
+  closeButton.className = 'tab-close';
+  closeButton.type = 'button';
+  closeButton.textContent = 'x';
+  closeButton.addEventListener('click', async (event) => {
+    event.stopPropagation();
+    await window.tabApi.close(tab.id);
+  });
 
-    const closeButton = document.createElement('button');
-    closeButton.className = 'tab-close';
-    closeButton.type = 'button';
-    closeButton.textContent = 'x';
-    closeButton.addEventListener('click', async (event) => {
-      event.stopPropagation();
-      await window.tabApi.close(tab.id);
-    });
+  tabButton.appendChild(titleElement);
+  if (!tab.isDashboard) {
+    tabButton.appendChild(closeButton);
+  }
 
-    tabButton.appendChild(titleElement);
-    if (!tab.isDashboard) {
-      tabButton.appendChild(closeButton);
+  tabButton.addEventListener('dragstart', (event) => {
+    draggingTabId = tab.id;
+    tabButton.classList.add('is-dragging');
+    event.dataTransfer.effectAllowed = 'move';
+  });
+  tabButton.addEventListener('dragend', () => {
+    draggingTabId = null;
+    tabButton.classList.remove('is-dragging');
+    clearTabDropMarkers();
+  });
+  tabButton.addEventListener('dragover', (event) => {
+    if (draggingTabId === null || draggingTabId === tab.id || tab.isDashboard) {
+      return;
     }
+    event.preventDefault();
+    tabButton.classList.add('is-drop-target');
+    event.dataTransfer.dropEffect = 'move';
+  });
+  tabButton.addEventListener('dragleave', () => {
+    tabButton.classList.remove('is-drop-target');
+  });
+  tabButton.addEventListener('drop', async (event) => {
+    event.preventDefault();
+    tabButton.classList.remove('is-drop-target');
+    if (draggingTabId === null || draggingTabId === tab.id || tab.isDashboard) {
+      return;
+    }
+    await window.tabApi.reorder(draggingTabId, tab.id);
+  });
 
-    tabButton.addEventListener('dragstart', (event) => {
-      draggingTabId = tab.id;
-      tabButton.classList.add('is-dragging');
-      event.dataTransfer.effectAllowed = 'move';
-    });
-    tabButton.addEventListener('dragend', () => {
-      draggingTabId = null;
-      tabButton.classList.remove('is-dragging');
-      clearTabDropMarkers();
-    });
-    tabButton.addEventListener('dragover', (event) => {
-      if (draggingTabId === null || draggingTabId === tab.id || tab.isDashboard) {
-        return;
-      }
-      event.preventDefault();
-      tabButton.classList.add('is-drop-target');
-      event.dataTransfer.dropEffect = 'move';
-    });
-    tabButton.addEventListener('dragleave', () => {
-      tabButton.classList.remove('is-drop-target');
-    });
-    tabButton.addEventListener('drop', async (event) => {
-      event.preventDefault();
-      tabButton.classList.remove('is-drop-target');
-      if (draggingTabId === null || draggingTabId === tab.id || tab.isDashboard) {
-        return;
-      }
-      await window.tabApi.reorder(draggingTabId, tab.id);
-    });
+  return tabButton;
+}
 
-    tabListElement.appendChild(tabButton);
+function appendTabsAndAddButton(container) {
+  tabsState.forEach((tab) => {
+    container.appendChild(createTabItemButton(tab));
   });
 
   const addTabButton = document.createElement('button');
@@ -96,7 +99,26 @@ function renderTabs() {
     await window.tabApi.create();
   });
 
-  tabListElement.appendChild(addTabButton);
+  container.appendChild(addTabButton);
+}
+
+/** 余白行: アクティブタブのみ（+ ボタンなし） */
+function renderMirrorActiveTabOnly() {
+  if (!tabListMirrorElement) {
+    return;
+  }
+  tabListMirrorElement.innerHTML = '';
+  const active = getActiveTab();
+  if (!active) {
+    return;
+  }
+  tabListMirrorElement.appendChild(createTabItemButton(active));
+}
+
+function renderTabs() {
+  tabListElement.innerHTML = '';
+  appendTabsAndAddButton(tabListElement);
+  renderMirrorActiveTabOnly();
 
   const activeTab = getActiveTab();
   addressInputElement.value = normalizeAddressValue(activeTab?.url);
@@ -104,11 +126,13 @@ function renderTabs() {
 }
 
 function clearTabDropMarkers() {
-  const elements = tabListElement.querySelectorAll('.tab-item.is-drop-target, .tab-item.is-dragging');
-  elements.forEach((element) => {
-    element.classList.remove('is-drop-target');
-    element.classList.remove('is-dragging');
-  });
+  const roots = [tabListElement, tabListMirrorElement].filter(Boolean);
+  for (const root of roots) {
+    root.querySelectorAll('.tab-item.is-drop-target, .tab-item.is-dragging').forEach((element) => {
+      element.classList.remove('is-drop-target');
+      element.classList.remove('is-dragging');
+    });
+  }
 }
 
 function normalizeAddressValue(url) {
