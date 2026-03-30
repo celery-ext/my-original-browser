@@ -249,8 +249,8 @@ function createWindow() {
   }
 
   ipcMain.handle('tabs:list', () => tabManager.getTabSummaries());
-  ipcMain.handle('tabs:create', (_, url) => {
-    tabManager.createTab(url);
+  ipcMain.handle('tabs:create', (_, url, options) => {
+    tabManager.createTab(url, options || {});
     tabManager.emitUpdated();
     return tabManager.getTabSummaries();
   });

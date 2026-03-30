@@ -19,6 +19,29 @@ function getActiveTab() {
   return tabsState.find((tab) => tab.isActive) || null;
 }
 
+/** 下段タブ列の「親」となる上段タブ id */
+function getUpperContextTabId() {
+  const active = getActiveTab();
+  if (!active) {
+    return null;
+  }
+  if (active.lowerStripOnly) {
+    return active.lowerGroupParentId;
+  }
+  return active.id;
+}
+
+function isUpperTabHighlighted(tab) {
+  const active = getActiveTab();
+  if (!active) {
+    return false;
+  }
+  if (active.lowerStripOnly) {
+    return tab.id === active.lowerGroupParentId;
+  }
+  return tab.id === active.id;
+}
+
 function shortenTitle(value) {
   if (!value) {
     return 'New Tab';
@@ -26,17 +49,68 @@ function shortenTitle(value) {
   return value;
 }
 
-function createTabItemButton(tab) {
+function formatStripOrderLabel(orderIndex, label) {
+  if (orderIndex == null) {
+    return label;
+  }
+  return `${orderIndex}. ${label}`;
+}
+
+/**
+ * 上段タブ表示名:
+ * - そのグループの下段がアクティブならその子のタイトル
+ * - 自分自身が上段でアクティブならそのタイトル（ライブ）
+ * - それ以外はグループ内で最後に選んだタブのタイトル
+ */
+function getUpperTabTitleForDisplay(tab) {
+  const active = getActiveTab();
+  if (active?.lowerStripOnly && active.lowerGroupParentId === tab.id) {
+    return shortenTitle(active.title);
+  }
+  if (active && !active.lowerStripOnly && active.id === tab.id) {
+    return shortenTitle(active.title);
+  }
+  const lastId = tab.lastSelectedTabIdInGroup ?? tab.id;
+  const lastTab = tabsState.find((t) => t.id === lastId);
+  if (lastTab) {
+    return shortenTitle(lastTab.title);
+  }
+  return shortenTitle(tab.title);
+}
+
+function createTabItemButton(tab, strip, stripOrderIndex = null) {
+  const isUpperStrip = strip === 'upper';
+  const isLowerLeftStrip = strip === 'lowerLeft';
+  const active = getActiveTab();
+  let showActive = false;
+  if (isUpperStrip) {
+    showActive = isUpperTabHighlighted(tab);
+  } else if (isLowerLeftStrip) {
+    showActive =
+      !!active && !active.lowerStripOnly && isUpperTabHighlighted(tab);
+  } else {
+    showActive = !!active && active.id === tab.id;
+  }
+
   const tabButton = document.createElement('button');
-  tabButton.className = `tab-item${tab.isActive ? ' is-active' : ''}`;
+  tabButton.className = `tab-item${showActive ? ' is-active' : ''}`;
+  if (isLowerLeftStrip) {
+    tabButton.classList.add('tab-item-context-upper');
+  }
   tabButton.type = 'button';
-  tabButton.draggable = !tab.isDashboard;
+  tabButton.draggable = isUpperStrip && !tab.isDashboard;
   tabButton.dataset.tabId = String(tab.id);
   const titleElement = document.createElement('span');
   titleElement.className = 'tab-title';
-  titleElement.textContent = shortenTitle(tab.title);
+  const labelText =
+    isUpperStrip || isLowerLeftStrip ? getUpperTabTitleForDisplay(tab) : shortenTitle(tab.title);
+  const numbered = formatStripOrderLabel(stripOrderIndex, labelText);
+  titleElement.textContent = numbered;
+  tabButton.title = numbered;
   tabButton.addEventListener('click', async () => {
-    await window.tabApi.switch(tab.id);
+    const switchTargetId =
+      isUpperStrip || isLowerLeftStrip ? tab.lastSelectedTabIdInGroup ?? tab.id : tab.id;
+    await window.tabApi.switch(switchTargetId);
   });
 
   const closeButton = document.createElement('button');
@@ -53,72 +127,117 @@ function createTabItemButton(tab) {
     tabButton.appendChild(closeButton);
   }
 
-  tabButton.addEventListener('dragstart', (event) => {
-    draggingTabId = tab.id;
-    tabButton.classList.add('is-dragging');
-    event.dataTransfer.effectAllowed = 'move';
-  });
-  tabButton.addEventListener('dragend', () => {
-    draggingTabId = null;
-    tabButton.classList.remove('is-dragging');
-    clearTabDropMarkers();
-  });
-  tabButton.addEventListener('dragover', (event) => {
-    if (draggingTabId === null || draggingTabId === tab.id || tab.isDashboard) {
-      return;
-    }
-    event.preventDefault();
-    tabButton.classList.add('is-drop-target');
-    event.dataTransfer.dropEffect = 'move';
-  });
-  tabButton.addEventListener('dragleave', () => {
-    tabButton.classList.remove('is-drop-target');
-  });
-  tabButton.addEventListener('drop', async (event) => {
-    event.preventDefault();
-    tabButton.classList.remove('is-drop-target');
-    if (draggingTabId === null || draggingTabId === tab.id || tab.isDashboard) {
-      return;
-    }
-    await window.tabApi.reorder(draggingTabId, tab.id);
-  });
+  if (isUpperStrip) {
+    tabButton.addEventListener('dragstart', (event) => {
+      draggingTabId = tab.id;
+      tabButton.classList.add('is-dragging');
+      event.dataTransfer.effectAllowed = 'move';
+    });
+    tabButton.addEventListener('dragend', () => {
+      draggingTabId = null;
+      tabButton.classList.remove('is-dragging');
+      clearTabDropMarkers();
+    });
+    tabButton.addEventListener('dragover', (event) => {
+      if (draggingTabId === null || draggingTabId === tab.id || tab.isDashboard) {
+        return;
+      }
+      event.preventDefault();
+      tabButton.classList.add('is-drop-target');
+      event.dataTransfer.dropEffect = 'move';
+    });
+    tabButton.addEventListener('dragleave', () => {
+      tabButton.classList.remove('is-drop-target');
+    });
+    tabButton.addEventListener('drop', async (event) => {
+      event.preventDefault();
+      tabButton.classList.remove('is-drop-target');
+      if (draggingTabId === null || draggingTabId === tab.id || tab.isDashboard) {
+        return;
+      }
+      await window.tabApi.reorder(draggingTabId, tab.id);
+    });
+  }
 
   return tabButton;
 }
 
-function appendTabsAndAddButton(container) {
-  tabsState.forEach((tab) => {
-    container.appendChild(createTabItemButton(tab));
-  });
-
+function createAddTabButton({ lowerStrip = false } = {}) {
   const addTabButton = document.createElement('button');
   addTabButton.type = 'button';
   addTabButton.className = 'tab-add-button';
   addTabButton.textContent = '+';
+  addTabButton.title = lowerStrip ? 'New tab (lower strip)' : 'New tab';
   addTabButton.addEventListener('click', async () => {
-    await window.tabApi.create();
+    if (lowerStrip) {
+      const parentId = getUpperContextTabId();
+      if (parentId == null) {
+        return;
+      }
+      await window.tabApi.create(undefined, {
+        lowerStripOnly: true,
+        lowerGroupParentId: parentId,
+      });
+    } else {
+      await window.tabApi.create();
+    }
   });
-
-  container.appendChild(addTabButton);
+  return addTabButton;
 }
 
-/** 余白行: アクティブタブのみ（+ ボタンなし） */
-function renderMirrorActiveTabOnly() {
+function appendTabsAndAddButton(container) {
+  let order = 1;
+  tabsState
+    .filter((t) => !t.lowerStripOnly)
+    .forEach((tab) => {
+      container.appendChild(createTabItemButton(tab, 'upper', order));
+      order += 1;
+    });
+
+  container.appendChild(createAddTabButton({ lowerStrip: false }));
+}
+
+function isSpacerChromeEffective() {
+  const checked = extraTabRowSpacerInput?.checked ?? false;
+  const active = getActiveTab();
+  return !!(checked && active && !active.isDashboard);
+}
+
+/**
+ * 余白行: チェック ON 時は左にコンテキスト上段タブ、その右に下段専用タブ + 新規作成
+ */
+function renderLowerStrip() {
   if (!tabListMirrorElement) {
     return;
   }
   tabListMirrorElement.innerHTML = '';
-  const active = getActiveTab();
-  if (!active) {
+  const ctx = getUpperContextTabId();
+  if (ctx == null) {
     return;
   }
-  tabListMirrorElement.appendChild(createTabItemButton(active));
+  let order = 1;
+  if (isSpacerChromeEffective()) {
+    const contextUpper = tabsState.find((t) => t.id === ctx && !t.lowerStripOnly);
+    if (contextUpper) {
+      tabListMirrorElement.appendChild(createTabItemButton(contextUpper, 'lowerLeft', order));
+      order += 1;
+    }
+  }
+  const lowerTabs = tabsState.filter(
+    (t) => t.lowerStripOnly && t.lowerGroupParentId === ctx,
+  );
+  lowerTabs.forEach((tab) => {
+    tabListMirrorElement.appendChild(createTabItemButton(tab, 'lower', order));
+    order += 1;
+  });
+  tabListMirrorElement.appendChild(createAddTabButton({ lowerStrip: true }));
 }
 
 function renderTabs() {
   tabListElement.innerHTML = '';
+  tabListElement.className = 'tab-list';
   appendTabsAndAddButton(tabListElement);
-  renderMirrorActiveTabOnly();
+  renderLowerStrip();
 
   const activeTab = getActiveTab();
   addressInputElement.value = normalizeAddressValue(activeTab?.url);
@@ -163,7 +282,6 @@ addressFormElement.addEventListener('submit', async (event) => {
     return;
   }
 
-  // If it doesn't look like a URL, treat it as a Google search query.
   const looksLikeDomain = /^[a-z0-9-]+(\.[a-z0-9-]+)+/i.test(inputUrl) && !/\s/.test(inputUrl);
   if (looksLikeDomain) {
     await window.tabApi.navigate(`https://${inputUrl}`);
@@ -209,12 +327,8 @@ function applyExtraTabRowSpacer(checked) {
   syncSpacerChromeUi();
 }
 
-/** 設定 ON かつアクティブがダッシュボードでないときだけ余白用の区切り線を表示 */
 function syncSpacerChromeUi() {
-  const checked = extraTabRowSpacerInput?.checked ?? false;
-  const active = getActiveTab();
-  const showSpacerChrome = checked && active && !active.isDashboard;
-  document.body.classList.toggle('chrome-extra-tab-spacer', showSpacerChrome);
+  document.body.classList.toggle('chrome-extra-tab-spacer', isSpacerChromeEffective());
 }
 
 async function initChromeSettings() {
@@ -228,12 +342,17 @@ async function initChromeSettings() {
   if (extraTabRowSpacerInput) {
     extraTabRowSpacerInput.addEventListener('change', async () => {
       await window.settingsApi.set({ extraTabRowSpacer: extraTabRowSpacerInput.checked });
+      renderTabs();
     });
   }
   window.settingsApi.onChanged((next) => {
+    const prevSpacer = extraTabRowSpacerInput?.checked;
     applyMenuDisplayMode(next.menuDisplayMode);
     applyTabBarPosition(next.tabBarPosition);
     applyExtraTabRowSpacer(next.extraTabRowSpacer);
+    if (extraTabRowSpacerInput && prevSpacer !== !!next.extraTabRowSpacer) {
+      renderTabs();
+    }
   });
 }
 

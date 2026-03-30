@@ -9,7 +9,6 @@ class TabManager {
     /** タブ行の高さ分、BrowserView の上端を下げる（全タブ共通） */
     this.extraTabStripSpacerPx = 0;
     this.settings = {
-      // Future settings can replace this with another strategy.
       newTabUrlMode: options.newTabUrlMode || 'dashboard',
       customNewTabUrl: options.customNewTabUrl || '',
     };
@@ -17,11 +16,47 @@ class TabManager {
     this.activeTabId = null;
     this.lastId = 0;
     this.dashboardTabId = null;
+    /** 上段タブ id → そのグループで最後に選んだタブ id（自分 or 下段子） */
+    this.lastSelectedInGroup = new Map();
   }
 
   setExtraTabStripSpacer(enabled) {
     this.extraTabStripSpacerPx = enabled ? this.tabStripRowHeight : 0;
     this.resizeActiveView();
+  }
+
+  recordLastSelectedInGroup(tabId) {
+    const tab = this.tabs.find((t) => t.id === tabId);
+    if (!tab) {
+      return;
+    }
+    const parentKey = tab.lowerStripOnly ? tab.lowerGroupParentId : tab.id;
+    if (parentKey == null) {
+      return;
+    }
+    this.lastSelectedInGroup.set(parentKey, tabId);
+  }
+
+  resolveLastSelectedTabIdForUpper(upperId) {
+    const upper = this.tabs.find((t) => t.id === upperId && !t.lowerStripOnly);
+    if (!upper) {
+      return upperId;
+    }
+    const stored = this.lastSelectedInGroup.get(upperId);
+    if (stored == null) {
+      return upperId;
+    }
+    const t = this.tabs.find((x) => x.id === stored);
+    if (!t) {
+      return upperId;
+    }
+    if (!t.lowerStripOnly && t.id === upperId) {
+      return stored;
+    }
+    if (t.lowerStripOnly && t.lowerGroupParentId === upperId) {
+      return stored;
+    }
+    return upperId;
   }
 
   createDashboardTab() {
@@ -35,15 +70,30 @@ class TabManager {
   }
 
   createTab(url = this.resolveNewTabUrl(), options = {}) {
-    const { isDashboard = false, insertIndex = null } = options;
+    const {
+      isDashboard = false,
+      insertIndex = null,
+      lowerStripOnly = false,
+      lowerGroupParentId = null,
+    } = options;
     const id = ++this.lastId;
+    const isLowerOnly = !!lowerStripOnly && !isDashboard;
+    if (isLowerOnly) {
+      const parent = this.tabs.find((t) => t.id === lowerGroupParentId);
+      if (!parent || parent.lowerStripOnly) {
+        return null;
+      }
+    }
+
     const view = new BrowserView();
     const tab = {
       id,
-      title: isDashboard ? 'Dashbord' : 'New Tab',
+      title: isDashboard ? 'Dashboard' : 'New Tab',
       url,
       view,
       isDashboard,
+      lowerStripOnly: isLowerOnly,
+      lowerGroupParentId: isLowerOnly && lowerGroupParentId != null ? lowerGroupParentId : null,
     };
 
     if (typeof insertIndex === 'number' && insertIndex >= 0 && insertIndex <= this.tabs.length) {
@@ -69,7 +119,6 @@ class TabManager {
     if (this.settings.newTabUrlMode === 'custom' && this.settings.customNewTabUrl) {
       return this.settings.customNewTabUrl;
     }
-    // Default behavior: open dashboard on new tab.
     return this.startPageUrl;
   }
 
@@ -86,6 +135,7 @@ class TabManager {
 
     this.window.addBrowserView(targetTab.view);
     this.activeTabId = id;
+    this.recordLastSelectedInGroup(id);
     this.resizeActiveView();
     return true;
   }
@@ -100,9 +150,62 @@ class TabManager {
       return false;
     }
 
+    const tab = this.tabs[index];
+
+    const childrenOrdered = this.tabs
+      .map((t, i) => ({ t, i }))
+      .filter(({ t }) => t.lowerStripOnly && t.lowerGroupParentId === id)
+      .sort((a, b) => a.i - b.i)
+      .map(({ t }) => t);
+
+    if (!tab.lowerStripOnly && childrenOrdered.length > 0) {
+      const first = childrenOrdered[0];
+      first.lowerStripOnly = false;
+      first.lowerGroupParentId = null;
+      for (const child of childrenOrdered.slice(1)) {
+        child.lowerGroupParentId = first.id;
+      }
+
+      const parentIndex = index;
+      this.tabs.splice(parentIndex, 1);
+      this.detachView(tab.view);
+      tab.view.webContents.destroy();
+
+      const idxAfter = this.tabs.findIndex((t) => t.id === first.id);
+      if (idxAfter !== -1 && idxAfter !== parentIndex) {
+        const [f] = this.tabs.splice(idxAfter, 1);
+        this.tabs.splice(parentIndex, 0, f);
+      }
+
+      const savedLast = this.lastSelectedInGroup.get(id);
+      this.lastSelectedInGroup.delete(id);
+      const newDefault =
+        savedLast && childrenOrdered.some((c) => c.id === savedLast) ? savedLast : first.id;
+
+      if (this.activeTabId === id) {
+        this.switchTab(first.id);
+      }
+      this.lastSelectedInGroup.set(first.id, newDefault);
+
+      return true;
+    }
+
     const [removedTab] = this.tabs.splice(index, 1);
     this.detachView(removedTab.view);
     removedTab.view.webContents.destroy();
+
+    if (removedTab.lowerStripOnly) {
+      const p = removedTab.lowerGroupParentId;
+      if (p != null && this.lastSelectedInGroup.get(p) === id) {
+        const siblings = this.tabs.filter(
+          (t) => t.lowerStripOnly && t.lowerGroupParentId === p,
+        );
+        const fallback = siblings[0]?.id ?? p;
+        this.lastSelectedInGroup.set(p, fallback);
+      }
+    } else {
+      this.lastSelectedInGroup.delete(id);
+    }
 
     if (this.activeTabId === id) {
       if (this.tabs.length === 0) {
@@ -128,6 +231,12 @@ class TabManager {
     const fromIndex = this.tabs.findIndex((tab) => tab.id === fromId);
     const toIndex = this.tabs.findIndex((tab) => tab.id === toId);
     if (fromIndex < 0 || toIndex < 0) {
+      return false;
+    }
+
+    const fromTab = this.tabs[fromIndex];
+    const toTab = this.tabs[toIndex];
+    if (fromTab.lowerStripOnly || toTab.lowerStripOnly) {
       return false;
     }
 
@@ -202,6 +311,11 @@ class TabManager {
       url: tab.url,
       isActive: tab.id === this.activeTabId,
       isDashboard: tab.id === this.dashboardTabId,
+      lowerStripOnly: !!tab.lowerStripOnly,
+      lowerGroupParentId: tab.lowerGroupParentId ?? null,
+      lastSelectedTabIdInGroup: tab.lowerStripOnly
+        ? null
+        : this.resolveLastSelectedTabIdForUpper(tab.id),
     }));
   }
 
@@ -212,7 +326,6 @@ class TabManager {
     }
 
     const [width, height] = this.window.getContentSize();
-    // dashboardTabId は createDashboardTab の末尾でしか入らないため、初回 switchTab 時は id 比較だと未設定になる。tab.isDashboard を使う。
     const isDashboard = activeTab.isDashboard === true;
     const extraBelowTabs = isDashboard ? 0 : this.extraTabStripSpacerPx;
     const top = this.tabBarHeight + extraBelowTabs;

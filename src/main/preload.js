@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('tabApi', {
   list: () => ipcRenderer.invoke('tabs:list'),
-  create: (url) => ipcRenderer.invoke('tabs:create', url),
+  create: (url, options) => ipcRenderer.invoke('tabs:create', url, options ?? {}),
   switch: (id) => ipcRenderer.invoke('tabs:switch', id),
   close: (id) => ipcRenderer.invoke('tabs:close', id),
   reorder: (fromId, toId) => ipcRenderer.invoke('tabs:reorder', fromId, toId),
