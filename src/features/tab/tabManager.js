@@ -159,11 +159,20 @@ class TabManager {
       .map(({ t }) => t);
 
     if (!tab.lowerStripOnly && childrenOrdered.length > 0) {
-      const first = childrenOrdered[0];
-      first.lowerStripOnly = false;
-      first.lowerGroupParentId = null;
-      for (const child of childrenOrdered.slice(1)) {
-        child.lowerGroupParentId = first.id;
+      const savedLast = this.lastSelectedInGroup.get(id);
+      let promoted = childrenOrdered[0];
+      if (savedLast != null) {
+        const match = childrenOrdered.find((c) => c.id === savedLast);
+        if (match) {
+          promoted = match;
+        }
+      }
+      promoted.lowerStripOnly = false;
+      promoted.lowerGroupParentId = null;
+      for (const child of childrenOrdered) {
+        if (child.id !== promoted.id) {
+          child.lowerGroupParentId = promoted.id;
+        }
       }
 
       const parentIndex = index;
@@ -171,21 +180,14 @@ class TabManager {
       this.detachView(tab.view);
       tab.view.webContents.destroy();
 
-      const idxAfter = this.tabs.findIndex((t) => t.id === first.id);
-      if (idxAfter !== -1 && idxAfter !== parentIndex) {
-        const [f] = this.tabs.splice(idxAfter, 1);
-        this.tabs.splice(parentIndex, 0, f);
-      }
-
-      const savedLast = this.lastSelectedInGroup.get(id);
       this.lastSelectedInGroup.delete(id);
       const newDefault =
-        savedLast && childrenOrdered.some((c) => c.id === savedLast) ? savedLast : first.id;
+        savedLast && childrenOrdered.some((c) => c.id === savedLast) ? savedLast : promoted.id;
 
       if (this.activeTabId === id) {
-        this.switchTab(first.id);
+        this.switchTab(promoted.id);
       }
-      this.lastSelectedInGroup.set(first.id, newDefault);
+      this.lastSelectedInGroup.set(promoted.id, newDefault);
 
       return true;
     }
@@ -214,6 +216,59 @@ class TabManager {
         const nextTab = this.tabs[Math.max(0, index - 1)];
         this.switchTab(nextTab.id);
       }
+    }
+
+    return true;
+  }
+
+  /**
+   * 非アクティブな上段タブの ×: 親は閉じず、グループ内で最後に選んでいた下段を1件削除する。
+   * 削除位置の直後にあった下段の title を親上段 tab.title に反映する（表示用）。
+   */
+  closeUpperDeleteLastLower(parentId) {
+    if (parentId === this.dashboardTabId) {
+      return false;
+    }
+    const parentTab = this.tabs.find((t) => t.id === parentId && !t.lowerStripOnly);
+    if (!parentTab) {
+      return false;
+    }
+
+    const childrenOrdered = this.tabs
+      .map((t, i) => ({ t, i }))
+      .filter(({ t }) => t.lowerStripOnly && t.lowerGroupParentId === parentId)
+      .sort((a, b) => a.i - b.i)
+      .map(({ t }) => t);
+
+    if (childrenOrdered.length === 0) {
+      return false;
+    }
+
+    const stored = this.lastSelectedInGroup.get(parentId);
+    let deleteTargetId = null;
+    if (stored != null) {
+      const asLower = childrenOrdered.find((c) => c.id === stored);
+      if (asLower) {
+        deleteTargetId = stored;
+      }
+    }
+    if (deleteTargetId == null) {
+      deleteTargetId = childrenOrdered[0].id;
+    }
+
+    const dIdx = childrenOrdered.findIndex((c) => c.id === deleteTargetId);
+    const nextInOrder =
+      dIdx >= 0 && dIdx + 1 < childrenOrdered.length ? childrenOrdered[dIdx + 1] : null;
+    const nextTitleForParent = nextInOrder ? nextInOrder.title : null;
+
+    const ok = this.closeTab(deleteTargetId);
+    if (!ok) {
+      return false;
+    }
+
+    const parentAfter = this.tabs.find((t) => t.id === parentId && !t.lowerStripOnly);
+    if (parentAfter && nextTitleForParent != null) {
+      parentAfter.title = nextTitleForParent;
     }
 
     return true;

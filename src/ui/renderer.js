@@ -49,6 +49,24 @@ function shortenTitle(value) {
   return value;
 }
 
+/**
+ * 上段タブ or 下段左（親の複製）クリック時の切り先。
+ * lastSelected が「いまアクティブな下段」と同じだと switch が no-op になるので、そのときは親ページへ切り替える。
+ */
+function resolveSwitchTargetForParentStrip(parentTab) {
+  const preferred = parentTab.lastSelectedTabIdInGroup ?? parentTab.id;
+  const active = getActiveTab();
+  if (
+    active &&
+    active.lowerStripOnly &&
+    active.lowerGroupParentId === parentTab.id &&
+    preferred === active.id
+  ) {
+    return parentTab.id;
+  }
+  return preferred;
+}
+
 function formatStripOrderLabel(orderIndex, label) {
   if (orderIndex == null) {
     return label;
@@ -57,7 +75,7 @@ function formatStripOrderLabel(orderIndex, label) {
 }
 
 /**
- * 上段タブ表示名:
+ * 上段タブのラベル専用（下段のボタンでは使わない。各タブは tab.title を表示する）
  * - そのグループの下段がアクティブならその子のタイトル
  * - 自分自身が上段でアクティブならそのタイトル（ライブ）
  * - それ以外はグループ内で最後に選んだタブのタイトル
@@ -102,14 +120,14 @@ function createTabItemButton(tab, strip, stripOrderIndex = null) {
   tabButton.dataset.tabId = String(tab.id);
   const titleElement = document.createElement('span');
   titleElement.className = 'tab-title';
-  const labelText =
-    isUpperStrip || isLowerLeftStrip ? getUpperTabTitleForDisplay(tab) : shortenTitle(tab.title);
+  // 上段だけ「選択中の下段の名前」など表示用ルール。下段は常に各タブ自身の title（混線しない）
+  const labelText = isUpperStrip ? getUpperTabTitleForDisplay(tab) : shortenTitle(tab.title);
   const numbered = formatStripOrderLabel(stripOrderIndex, labelText);
   titleElement.textContent = numbered;
   tabButton.title = numbered;
   tabButton.addEventListener('click', async () => {
     const switchTargetId =
-      isUpperStrip || isLowerLeftStrip ? tab.lastSelectedTabIdInGroup ?? tab.id : tab.id;
+      isUpperStrip || isLowerLeftStrip ? resolveSwitchTargetForParentStrip(tab) : tab.id;
     await window.tabApi.switch(switchTargetId);
   });
 
@@ -119,6 +137,13 @@ function createTabItemButton(tab, strip, stripOrderIndex = null) {
   closeButton.textContent = 'x';
   closeButton.addEventListener('click', async (event) => {
     event.stopPropagation();
+    if (isUpperStrip && !tab.isDashboard && !isUpperTabHighlighted(tab)) {
+      const result = await window.tabApi.closeUpperDeleteLastLower(tab.id);
+      if (!result || !result.ok) {
+        await window.tabApi.close(tab.id);
+      }
+      return;
+    }
     await window.tabApi.close(tab.id);
   });
 

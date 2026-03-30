@@ -264,6 +264,11 @@ function createWindow() {
     tabManager.emitUpdated();
     return tabManager.getTabSummaries();
   });
+  ipcMain.handle('tabs:closeUpperDeleteLastLower', (_, parentId) => {
+    const ok = tabManager.closeUpperDeleteLastLower(parentId);
+    tabManager.emitUpdated();
+    return { ok, tabs: tabManager.getTabSummaries() };
+  });
   ipcMain.handle('tabs:reorder', (_, fromId, toId) => {
     tabManager.reorderTabs(fromId, toId);
     tabManager.emitUpdated();
