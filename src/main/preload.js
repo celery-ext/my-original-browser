@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('tabApi', {
   closeUpperDeleteLastLower: (parentId) =>
     ipcRenderer.invoke('tabs:closeUpperDeleteLastLower', parentId),
   reorder: (fromId, toId) => ipcRenderer.invoke('tabs:reorder', fromId, toId),
+  reorderLowerToFirstInGroup: (parentId, fromId) =>
+    ipcRenderer.invoke('tabs:reorderLowerToFirstInGroup', parentId, fromId),
   navigate: (url) => ipcRenderer.invoke('tabs:navigate', url),
   back: () => ipcRenderer.invoke('tabs:back'),
   forward: () => ipcRenderer.invoke('tabs:forward'),

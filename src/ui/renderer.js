@@ -14,6 +14,10 @@ const extraTabRowSpacerInput = document.getElementById('extraTabRowSpacer');
 
 let tabsState = [];
 let draggingTabId = null;
+/** 'upper' | 'lower' | null — 上段ドラッグと下段ドラッグを混在させない */
+let draggingStripKind = null;
+/** 下段左「親の複製」からのドラッグ（id は親＝上段タブ。並べ替えは先頭の下段子を代表する） */
+let draggingLowerMirrorSlot = false;
 
 function getActiveTab() {
   return tabsState.find((tab) => tab.isActive) || null;
@@ -74,6 +78,23 @@ function formatStripOrderLabel(orderIndex, label) {
   return `${orderIndex}. ${label}`;
 }
 
+function readDraggedTabIdFromDataTransfer(event) {
+  const raw = event.dataTransfer?.getData('text/plain');
+  if (!raw) {
+    return null;
+  }
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** 同一親の下段タブのうち、tabs 配列順で最初の 1 つ（左端スロットの実体） */
+function findFirstLowerSiblingId(parentId) {
+  const t = tabsState.find(
+    (x) => x.lowerStripOnly && x.lowerGroupParentId === parentId,
+  );
+  return t ? t.id : null;
+}
+
 /**
  * 上段タブのラベル専用（下段のボタンでは使わない。各タブは tab.title を表示する）
  * - そのグループの下段がアクティブならその子のタイトル
@@ -110,13 +131,19 @@ function createTabItemButton(tab, strip, stripOrderIndex = null) {
     showActive = !!active && active.id === tab.id;
   }
 
-  const tabButton = document.createElement('button');
+  // button の入れ子は HTML 上無効で、DnD が不安定になるため外側は div + role
+  const tabButton = document.createElement('div');
   tabButton.className = `tab-item${showActive ? ' is-active' : ''}`;
   if (isLowerLeftStrip) {
     tabButton.classList.add('tab-item-context-upper');
   }
-  tabButton.type = 'button';
-  tabButton.draggable = isUpperStrip && !tab.isDashboard;
+  tabButton.setAttribute('role', 'button');
+  tabButton.tabIndex = 0;
+  const canDragReorder =
+    (isUpperStrip && !tab.isDashboard) ||
+    strip === 'lower' ||
+    (isLowerLeftStrip && !tab.isDashboard);
+  tabButton.draggable = canDragReorder;
   tabButton.dataset.tabId = String(tab.id);
   const titleElement = document.createElement('span');
   titleElement.className = 'tab-title';
@@ -129,6 +156,12 @@ function createTabItemButton(tab, strip, stripOrderIndex = null) {
     const switchTargetId =
       isUpperStrip || isLowerLeftStrip ? resolveSwitchTargetForParentStrip(tab) : tab.id;
     await window.tabApi.switch(switchTargetId);
+  });
+  tabButton.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      tabButton.click();
+    }
   });
 
   const closeButton = document.createElement('button');
@@ -152,19 +185,37 @@ function createTabItemButton(tab, strip, stripOrderIndex = null) {
     tabButton.appendChild(closeButton);
   }
 
-  if (isUpperStrip) {
+  if (canDragReorder) {
+    // 下段左のミラーは上段と同じ id だが、下段同士の並べ替えに参加させるため kind は lower
+    const dragSourceKind = isUpperStrip ? 'upper' : 'lower';
     tabButton.addEventListener('dragstart', (event) => {
       draggingTabId = tab.id;
+      draggingStripKind = dragSourceKind;
+      draggingLowerMirrorSlot = isLowerLeftStrip;
       tabButton.classList.add('is-dragging');
       event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', String(tab.id));
     });
     tabButton.addEventListener('dragend', () => {
       draggingTabId = null;
+      draggingStripKind = null;
+      draggingLowerMirrorSlot = false;
       tabButton.classList.remove('is-dragging');
       clearTabDropMarkers();
     });
     tabButton.addEventListener('dragover', (event) => {
+      // dragover では getData が空になるブラウザがあるため、ここはモジュール変数のみ使う
       if (draggingTabId === null || draggingTabId === tab.id || tab.isDashboard) {
+        return;
+      }
+      if (isLowerLeftStrip && draggingStripKind === 'lower') {
+        event.preventDefault();
+        tabButton.classList.add('is-drop-target');
+        event.dataTransfer.dropEffect = 'move';
+        return;
+      }
+      const targetKind = isUpperStrip || isLowerLeftStrip ? 'upper' : strip === 'lower' ? 'lower' : null;
+      if (targetKind === null || draggingStripKind !== targetKind) {
         return;
       }
       event.preventDefault();
@@ -177,10 +228,36 @@ function createTabItemButton(tab, strip, stripOrderIndex = null) {
     tabButton.addEventListener('drop', async (event) => {
       event.preventDefault();
       tabButton.classList.remove('is-drop-target');
-      if (draggingTabId === null || draggingTabId === tab.id || tab.isDashboard) {
+      const fromId = draggingTabId ?? readDraggedTabIdFromDataTransfer(event);
+      if (fromId === null) {
         return;
       }
-      await window.tabApi.reorder(draggingTabId, tab.id);
+      if (isLowerLeftStrip && draggingStripKind === 'lower' && !draggingLowerMirrorSlot) {
+        if (fromId === tab.id) {
+          return;
+        }
+        await window.tabApi.reorderLowerToFirstInGroup(tab.id, fromId);
+        return;
+      }
+      if (strip === 'lower' && draggingLowerMirrorSlot) {
+        const parentId = fromId;
+        const firstLowerId = findFirstLowerSiblingId(parentId);
+        if (!firstLowerId || firstLowerId === tab.id) {
+          return;
+        }
+        await window.tabApi.reorder(firstLowerId, tab.id);
+        return;
+      }
+      const targetKind = isUpperStrip || isLowerLeftStrip ? 'upper' : strip === 'lower' ? 'lower' : null;
+      if (
+        targetKind === null ||
+        draggingStripKind !== targetKind ||
+        fromId === tab.id ||
+        (isUpperStrip && tab.isDashboard)
+      ) {
+        return;
+      }
+      await window.tabApi.reorder(fromId, tab.id);
     });
   }
 

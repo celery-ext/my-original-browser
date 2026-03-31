@@ -274,6 +274,11 @@ function createWindow() {
     tabManager.emitUpdated();
     return tabManager.getTabSummaries();
   });
+  ipcMain.handle('tabs:reorderLowerToFirstInGroup', (_, parentId, fromId) => {
+    tabManager.reorderLowerToFirstInGroup(parentId, fromId);
+    tabManager.emitUpdated();
+    return tabManager.getTabSummaries();
+  });
   ipcMain.handle('tabs:navigate', (_, url) => {
     tabManager.navigateActiveTab(url);
     return tabManager.getTabSummaries();

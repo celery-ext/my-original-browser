@@ -274,6 +274,11 @@ class TabManager {
     return true;
   }
 
+  /**
+   * 横方向の並べ替えのみ。
+   * - 上段同士（ダッシュボード以外）
+   * - 同一親の下段同士
+   */
   reorderTabs(fromId, toId) {
     if (fromId === this.dashboardTabId || toId === this.dashboardTabId) {
       return false;
@@ -291,12 +296,53 @@ class TabManager {
 
     const fromTab = this.tabs[fromIndex];
     const toTab = this.tabs[toIndex];
-    if (fromTab.lowerStripOnly || toTab.lowerStripOnly) {
+
+    const bothUpper = !fromTab.lowerStripOnly && !toTab.lowerStripOnly;
+    const bothLowerSameParent =
+      fromTab.lowerStripOnly &&
+      toTab.lowerStripOnly &&
+      fromTab.lowerGroupParentId != null &&
+      fromTab.lowerGroupParentId === toTab.lowerGroupParentId;
+
+    if (!bothUpper && !bothLowerSameParent) {
       return false;
     }
 
     const [moved] = this.tabs.splice(fromIndex, 1);
-    this.tabs.splice(toIndex, 0, moved);
+    let insertIndex = toIndex;
+    if (fromIndex < toIndex) {
+      insertIndex = toIndex - 1;
+    }
+    this.tabs.splice(insertIndex, 0, moved);
+    return true;
+  }
+
+  /**
+   * 同一親の下段タブを、配列上で親の直後（グループ内先頭）へ移す。
+   */
+  reorderLowerToFirstInGroup(parentId, fromId) {
+    if (fromId === this.dashboardTabId || parentId === this.dashboardTabId) {
+      return false;
+    }
+    if (fromId === parentId) {
+      return false;
+    }
+    const parentTab = this.tabs.find((t) => t.id === parentId && !t.lowerStripOnly);
+    const fromTab = this.tabs.find((t) => t.id === fromId);
+    if (!parentTab || !fromTab || !fromTab.lowerStripOnly || fromTab.lowerGroupParentId !== parentId) {
+      return false;
+    }
+    const fromIndex = this.tabs.findIndex((t) => t.id === fromId);
+    if (fromIndex < 0) {
+      return false;
+    }
+    const [moved] = this.tabs.splice(fromIndex, 1);
+    const parentIndex = this.tabs.findIndex((t) => t.id === parentId);
+    if (parentIndex < 0) {
+      this.tabs.splice(fromIndex, 0, moved);
+      return false;
+    }
+    this.tabs.splice(parentIndex + 1, 0, moved);
     return true;
   }
 
